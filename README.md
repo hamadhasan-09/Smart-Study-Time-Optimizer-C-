@@ -25,7 +25,7 @@ See the desktop-app/README.md file for the complete feature description and setu
 - CMake and Ninja
 - Qt 6 MSVC 2022 64-bit
 
-The build script uses C:\Qt\6.12.0\msvc2022_64 by default. A different Qt location can be passed with -QtPath.
+The build script uses C:\Qt\6.12.0\msvc2022_64 by default. A different Qt location can be passed with -QtPath. It creates a portable application folder in dist\SmartStudyTimeOptimizer and a SmartStudyTimeOptimizer-Windows.zip package.
 
 ## Original console version
 
