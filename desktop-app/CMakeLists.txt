@@ -58,4 +58,22 @@ if(BUILD_TESTING)
     set_tests_properties(TaskDialogTests PROPERTIES
         ENVIRONMENT "QT_QPA_PLATFORM=offscreen"
     )
+
+    qt_add_executable(MainWindowSmokeTests
+        tests/mainwindow_smoke_tests.cpp
+        src/mainwindow.h
+        src/mainwindow.cpp
+        src/task.h
+        src/taskdialog.h
+        src/taskdialog.cpp
+        src/taskstorage.h
+        src/taskstorage.cpp
+        src/studyplanner.h
+        src/studyplanner.cpp
+    )
+    target_link_libraries(MainWindowSmokeTests PRIVATE Qt6::Widgets)
+    add_test(NAME MainWindowSmokeTests COMMAND MainWindowSmokeTests)
+    set_tests_properties(MainWindowSmokeTests PROPERTIES
+        ENVIRONMENT "QT_QPA_PLATFORM=offscreen"
+    )
 endif()
