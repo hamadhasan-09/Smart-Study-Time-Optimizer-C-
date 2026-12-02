@@ -2,6 +2,9 @@
 
 #include <QCoreApplication>
 #include <QDateTime>
+#include <QDate>
+#include <QSaveFile>
+#include <QTextStream>
 #include <QTime>
 #include <fstream>
 #include <sstream>
@@ -57,21 +60,26 @@ std::vector<Task> TaskStorage::loadTasks()
 
 bool TaskStorage::saveTasks(const std::vector<Task> &tasks)
 {
-    std::ofstream file(filePath("tasks.txt").toStdString(), std::ios::trunc);
-    if (!file.is_open())
+    QSaveFile file(filePath("tasks.txt"));
+    if (!file.open(QIODevice::WriteOnly | QIODevice::Text))
         return false;
 
-    for (const Task &task : tasks)
-    {
-        file << cleanField(task.name).toUtf8().toStdString() << '|'
-             << cleanField(task.subject).toUtf8().toStdString() << '|'
-             << cleanField(task.priority).toUtf8().toStdString() << '|'
-             << (task.hasDeadline ? "1" : "0") << '|'
-             << cleanField(task.deadline).toUtf8().toStdString() << '|'
-             << (task.completed ? "1" : "0") << '\n';
+    QTextStream stream(&file);
+    for (const Task &task : tasks) {
+        stream << cleanField(task.name) << '|'
+               << cleanField(task.subject) << '|'
+               << cleanField(task.priority) << '|'
+               << (task.hasDeadline ? "1" : "0") << '|'
+               << cleanField(task.deadline) << '|'
+               << (task.completed ? "1" : "0") << '\n';
     }
 
-    return file.good();
+    if (stream.status() != QTextStream::Ok) {
+        file.cancelWriting();
+        return false;
+    }
+
+    return file.commit();
 }
 
 std::vector<StudySession> TaskStorage::loadSessions()
@@ -95,9 +103,15 @@ std::vector<StudySession> TaskStorage::loadSessions()
         try
         {
             StudySession session;
+            size_t parsedCharacters = 0;
+            int minutes = std::stoi(minutesText, &parsedCharacters);
+            if (parsedCharacters != minutesText.size() || minutes < 1 || minutes > 180)
+                continue;
+
+            StudySession session;
             session.date = QString::fromUtf8(date.c_str());
             session.taskName = QString::fromUtf8(taskName.c_str());
-            session.minutes = std::stoi(minutesText);
+            session.minutes = minutes;
             sessions.push_back(session);
         }
         catch (...)
@@ -111,6 +125,11 @@ std::vector<StudySession> TaskStorage::loadSessions()
 
 bool TaskStorage::addSession(const StudySession &session)
 {
+    if (session.minutes < 1 || session.minutes > 180 ||
+        session.taskName.trimmed().isEmpty() ||
+        !QDate::fromString(session.date, Qt::ISODate).isValid())
+        return false;
+
     std::ofstream file(filePath("progress.txt").toStdString(), std::ios::app);
     if (!file.is_open())
         return false;
@@ -224,22 +243,68 @@ QString TaskStorage::loadLastDailyReminderDate()
     return "";
 }
 
+QSet<QString> TaskStorage::loadRemindedDeadlines()
+{
+    QSet<QString> keys;
+    std::ifstream file(filePath("deadline_reminders.txt").toStdString());
+
+    if (!file.is_open())
+        return keys;
+
+    std::string line;
+    while (std::getline(file, line)) {
+        if (!line.empty())
+            keys.insert(QString::fromUtf8(line.c_str()));
+    }
+
+    return keys;
+}
+
+bool TaskStorage::saveRemindedDeadlines(const QSet<QString> &keys)
+{
+    QSaveFile file(filePath("deadline_reminders.txt"));
+    if (!file.open(QIODevice::WriteOnly | QIODevice::Text))
+        return false;
+
+    QTextStream stream(&file);
+    for (const QString &key : keys)
+        stream << key << '\n';
+
+    if (stream.status() != QTextStream::Ok) {
+        file.cancelWriting();
+        return false;
+    }
+
+    return file.commit();
+}
+
 bool TaskStorage::saveSettings(int focusMinutes, bool notificationsEnabled,
                                int dailyStudyHours, bool dailyReminderEnabled,
                                const QTime &dailyReminderTime,
                                const QString &lastDailyReminderDate)
 {
-    std::ofstream file(filePath("settings.txt").toStdString(), std::ios::trunc);
-    if (!file.is_open())
+    if (focusMinutes < 5 || focusMinutes > 180 ||
+        dailyStudyHours < 1 || dailyStudyHours > 12 ||
+        !dailyReminderTime.isValid())
         return false;
 
-    file << focusMinutes << ' '
-         << (notificationsEnabled ? 1 : 0) << ' '
-         << dailyStudyHours << ' '
-         << (dailyReminderEnabled ? 1 : 0) << ' '
-         << dailyReminderTime.hour() << ' '
-         << dailyReminderTime.minute() << ' '
-         << lastDailyReminderDate.toStdString() << '\n';
+    QSaveFile file(filePath("settings.txt"));
+    if (!file.open(QIODevice::WriteOnly | QIODevice::Text))
+        return false;
 
-    return file.good();
+    QTextStream stream(&file);
+    stream << focusMinutes << ' '
+           << (notificationsEnabled ? 1 : 0) << ' '
+           << dailyStudyHours << ' '
+           << (dailyReminderEnabled ? 1 : 0) << ' '
+           << dailyReminderTime.hour() << ' '
+           << dailyReminderTime.minute() << ' '
+           << lastDailyReminderDate << '\n';
+
+    if (stream.status() != QTextStream::Ok) {
+        file.cancelWriting();
+        return false;
+    }
+
+    return file.commit();
 }
