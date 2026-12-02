@@ -70,6 +70,7 @@ Write-Host "Build and tests completed successfully."
 
 $appExe = Join-Path $buildFolder "SmartStudyTimeOptimizer.exe"
 $windeployqt = Join-Path $QtPath "bin\windeployqt.exe"
+$env:VCINSTALLDIR = Join-Path $vsPath "VC\"
 
 if (-not (Test-Path $appExe)) {
     Write-Error "The application executable was not created: $appExe"
