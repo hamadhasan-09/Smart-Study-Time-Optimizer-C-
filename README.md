@@ -4,7 +4,7 @@ A C++ study-planning project. The **Qt desktop application** is the main version
 
 ## Desktop application
 
-Open the repository folder in VS Code and press **Ctrl+Shift+B** to build the Qt desktop app.
+Open the repository folder in VS Code and press **Ctrl+Shift+B** to build, test and package the Qt desktop app.
 
 The app includes:
 - A dashboard with today's recommended tasks.

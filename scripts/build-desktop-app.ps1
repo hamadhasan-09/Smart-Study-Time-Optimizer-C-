@@ -67,4 +67,41 @@ if ($LASTEXITCODE -ne 0) {
 
 Write-Host ""
 Write-Host "Build and tests completed successfully."
-Write-Host "Run: .\desktop-app\build\SmartStudyTimeOptimizer.exe"
+
+$appExe = Join-Path $buildFolder "SmartStudyTimeOptimizer.exe"
+$windeployqt = Join-Path $QtPath "bin\windeployqt.exe"
+
+if (-not (Test-Path $appExe)) {
+    Write-Error "The application executable was not created: $appExe"
+    exit 1
+}
+
+if (-not (Test-Path $windeployqt)) {
+    Write-Error "windeployqt was not found: $windeployqt"
+    exit 1
+}
+
+$deployFolder = Join-Path $repoRoot "dist\SmartStudyTimeOptimizer"
+if (Test-Path $deployFolder) {
+    Remove-Item $deployFolder -Recurse -Force
+}
+
+New-Item -ItemType Directory -Path $deployFolder -Force | Out-Null
+$deployExe = Join-Path $deployFolder "SmartStudyTimeOptimizer.exe"
+Copy-Item $appExe $deployExe
+
+& $windeployqt --release --compiler-runtime --no-translations $deployExe
+if ($LASTEXITCODE -ne 0) {
+    exit $LASTEXITCODE
+}
+
+$zipPath = Join-Path $repoRoot "SmartStudyTimeOptimizer-Windows.zip"
+if (Test-Path $zipPath) {
+    Remove-Item $zipPath -Force
+}
+
+Compress-Archive -Path (Join-Path $deployFolder "*") -DestinationPath $zipPath -Force
+
+Write-Host "Portable application folder: $deployFolder"
+Write-Host "Portable ZIP package: $zipPath"
+Write-Host "Run: .\dist\SmartStudyTimeOptimizer\SmartStudyTimeOptimizer.exe"

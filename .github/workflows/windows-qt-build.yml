@@ -35,3 +35,32 @@ jobs:
 
       - name: Run planner tests
         run: ctest --test-dir desktop-app/build -C Release --output-on-failure
+
+      - name: Prepare portable Windows app
+        shell: pwsh
+        run: |
+          $appExe = Join-Path $env:GITHUB_WORKSPACE "desktop-app\build\Release\SmartStudyTimeOptimizer.exe"
+          $deployFolder = Join-Path $env:GITHUB_WORKSPACE "dist\SmartStudyTimeOptimizer"
+          $deployExe = Join-Path $deployFolder "SmartStudyTimeOptimizer.exe"
+          $windeployqt = Join-Path $env:QT_ROOT_DIR "bin\windeployqt.exe"
+
+          if (-not (Test-Path $appExe)) {
+              throw "Application executable was not found: $appExe"
+          }
+
+          New-Item -ItemType Directory -Path $deployFolder -Force | Out-Null
+          Copy-Item $appExe $deployExe
+          & $windeployqt --release --compiler-runtime --no-translations $deployExe
+          if ($LASTEXITCODE -ne 0) {
+              exit $LASTEXITCODE
+          }
+
+          Compress-Archive -Path (Join-Path $deployFolder "*") -DestinationPath (Join-Path $env:GITHUB_WORKSPACE "SmartStudyTimeOptimizer-Windows.zip") -Force
+
+      - name: Upload portable Windows app
+        uses: actions/upload-artifact@v4
+        with:
+          name: SmartStudyTimeOptimizer-Windows
+          path: SmartStudyTimeOptimizer-Windows.zip
+          if-no-files-found: error
+          retention-days: 14

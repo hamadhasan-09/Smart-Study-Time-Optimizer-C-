@@ -42,7 +42,7 @@ This is a simple rule-based calculation. It does not use an AI model or an onlin
 
 ## Build in VS Code on Windows
 
-The repository includes a VS Code build task. Open the repository's main folder and press **Ctrl+Shift+B**.
+The repository includes a VS Code build task. Open the repository's main folder and press **Ctrl+Shift+B**. GitHub Actions also uploads a portable Windows ZIP after a successful build.
 
 Requirements:
 - Visual Studio 2022 C++ Build Tools
@@ -61,7 +61,7 @@ To run it manually after building:
     $env:PATH = "C:\Qt\6.12.0\msvc2022_64\bin;" + $env:PATH
     .\desktop-app\build\SmartStudyTimeOptimizer.exe
 
-Use the Qt bin folder that matches your installed Qt kit.
+Use the Qt bin folder that matches your installed Qt kit. The portable folder includes the Qt runtime files and can be copied to another compatible Windows PC.
 
 ## Local data
 
