@@ -1,6 +1,8 @@
 #include "../src/taskdialog.h"
 
 #include <QApplication>
+#include <QDate>
+#include <QTime>
 #include <QDateTimeEdit>
 #include <QLineEdit>
 #include <iostream>
