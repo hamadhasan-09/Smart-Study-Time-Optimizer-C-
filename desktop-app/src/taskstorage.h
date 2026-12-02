@@ -3,6 +3,7 @@
 
 #include "task.h"
 #include <QTime>
+#include <QSet>
 #include <vector>
 
 class TaskStorage
@@ -20,6 +21,9 @@ public:
     static bool loadDailyReminderEnabled();
     static QTime loadDailyReminderTime();
     static QString loadLastDailyReminderDate();
+
+    static QSet<QString> loadRemindedDeadlines();
+    static bool saveRemindedDeadlines(const QSet<QString> &keys);
 
     static bool saveSettings(int focusMinutes, bool notificationsEnabled,
                              int dailyStudyHours, bool dailyReminderEnabled,
