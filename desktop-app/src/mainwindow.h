@@ -28,6 +28,7 @@ public:
 private:
     std::vector<Task> tasks;
     std::vector<StudySession> sessions;
+    QString activeFocusTaskName;
 
     QTimer *studyTimer;
     QTimer *reminderTimer;
@@ -90,7 +91,7 @@ private:
     void editTask();
     void deleteTask();
     void markTaskComplete();
-    void saveTasks();
+    bool saveTasks();
     void updateTimerLabel();
     void startOrPauseTimer();
     void resetTimer();
