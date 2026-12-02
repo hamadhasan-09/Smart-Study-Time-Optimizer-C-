@@ -74,6 +74,7 @@ MainWindow::MainWindow(QWidget *parent)
     dailyReminderEnabled = TaskStorage::loadDailyReminderEnabled();
     dailyReminderTime = TaskStorage::loadDailyReminderTime();
     lastDailyReminderDate = TaskStorage::loadLastDailyReminderDate();
+    remindedDeadlines = TaskStorage::loadRemindedDeadlines();
     remainingSeconds = focusMinutes * 60;
 
     studyTimer = new QTimer(this);
@@ -195,7 +196,7 @@ QWidget *MainWindow::createDashboardPage()
     QFrame *progressCard = makeCard(page);
     QVBoxLayout *progressLayout = new QVBoxLayout(progressCard);
     progressLayout->setContentsMargins(18, 16, 18, 16);
-    progressLayout->addWidget(makeHeading("DAILY PROGRESS", progressCard));
+    progressLayout->addWidget(makeHeading("TASK COMPLETION", progressCard));
     dashboardProgressLabel = new QLabel("0 of 0 tasks completed", progressCard);
     dashboardProgressLabel->setObjectName("largeNumber");
     progressLayout->addWidget(dashboardProgressLabel);
@@ -205,7 +206,7 @@ QWidget *MainWindow::createDashboardPage()
     dashboardProgressBar->setTextVisible(false);
     dashboardProgressBar->setFixedHeight(12);
     progressLayout->addWidget(dashboardProgressBar);
-    QLabel *progressNote = new QLabel("Complete your tasks to build your daily progress.", progressCard);
+    QLabel *progressNote = new QLabel("Complete your tasks to build your overall progress.", progressCard);
     progressNote->setObjectName("mutedText");
     progressNote->setWordWrap(true);
     progressLayout->addWidget(progressNote);
@@ -253,7 +254,7 @@ QWidget *MainWindow::createTasksPage()
     QPushButton *addButton = new QPushButton("+ Add Task", page);
     addButton->setObjectName("primaryButton");
     QPushButton *editButton = new QPushButton("Edit", page);
-    QPushButton *completeButton = new QPushButton("Mark Complete", page);
+    QPushButton *completeButton = new QPushButton("Toggle Complete", page);
     QPushButton *deleteButton = new QPushButton("Delete", page);
     buttonLayout->addWidget(addButton);
     buttonLayout->addWidget(editButton);
@@ -576,7 +577,7 @@ void MainWindow::refreshTaskTable()
 
 void MainWindow::refreshFocusTasks()
 {
-    if (!focusTaskCombo)
+    if (!focusTaskCombo || !activeFocusTaskName.isEmpty())
         return;
 
     QString previousTask = focusTaskCombo->currentData().toString();
@@ -670,7 +671,10 @@ void MainWindow::addTask()
     }
 
     tasks.push_back(task);
-    saveTasks();
+    if (!saveTasks()) {
+        tasks.pop_back();
+        return;
+    }
     refreshAll();
 }
 
@@ -695,8 +699,12 @@ void MainWindow::editTask()
     }
 
     updatedTask.completed = tasks[index].completed;
+    Task previousTask = tasks[index];
     tasks[index] = updatedTask;
-    saveTasks();
+    if (!saveTasks()) {
+        tasks[index] = previousTask;
+        return;
+    }
     refreshAll();
 }
 
@@ -714,8 +722,12 @@ void MainWindow::deleteTask()
     if (answer != QMessageBox::Yes)
         return;
 
+    Task deletedTask = tasks[index];
     tasks.erase(tasks.begin() + index);
-    saveTasks();
+    if (!saveTasks()) {
+        tasks.insert(tasks.begin() + index, deletedTask);
+        return;
+    }
     refreshAll();
 }
 
@@ -728,17 +740,24 @@ void MainWindow::markTaskComplete()
         return;
     }
 
-    tasks[index].completed = !tasks[index].completed;
-    saveTasks();
+    bool previousStatus = tasks[index].completed;
+    tasks[index].completed = !previousStatus;
+    if (!saveTasks()) {
+        tasks[index].completed = previousStatus;
+        return;
+    }
     refreshAll();
 }
 
-void MainWindow::saveTasks()
+bool MainWindow::saveTasks()
 {
-    if (!TaskStorage::saveTasks(tasks))
-    {
-        QMessageBox::critical(this, "Save Error", "Could not save tasks.txt. Check the application folder permissions.");
+    if (!TaskStorage::saveTasks(tasks)) {
+        QMessageBox::critical(this, "Save Error",
+                             "Could not save tasks.txt. Check the application folder permissions.");
+        return false;
     }
+
+    return true;
 }
 
 void MainWindow::updateTimerLabel()
@@ -763,6 +782,9 @@ void MainWindow::startOrPauseTimer()
     if (remainingSeconds <= 0)
         remainingSeconds = focusMinutes * 60;
 
+    if (activeFocusTaskName.isEmpty())
+        activeFocusTaskName = focusTaskCombo->currentText();
+
     studyTimer->start();
     timerRunning = true;
     focusTaskCombo->setEnabled(false);
@@ -774,8 +796,10 @@ void MainWindow::resetTimer()
     studyTimer->stop();
     timerRunning = false;
     remainingSeconds = focusMinutes * 60;
+    activeFocusTaskName.clear();
     focusTaskCombo->setEnabled(true);
     startPauseButton->setText("Start");
+    refreshFocusTasks();
     updateTimerLabel();
 }
 
@@ -799,7 +823,8 @@ void MainWindow::finishStudySession()
 
     StudySession session;
     session.date = QDate::currentDate().toString(Qt::ISODate);
-    session.taskName = focusTaskCombo->currentText();
+    session.taskName = activeFocusTaskName.isEmpty()
+        ? focusTaskCombo->currentText() : activeFocusTaskName;
     session.minutes = focusMinutes;
 
     if (TaskStorage::addSession(session))
@@ -808,6 +833,8 @@ void MainWindow::finishStudySession()
         QMessageBox::warning(this, "Save Error", "The study session could not be saved to progress.txt.");
 
     remainingSeconds = focusMinutes * 60;
+    activeFocusTaskName.clear();
+    refreshFocusTasks();
     updateTimerLabel();
     refreshProgress();
     refreshDashboard();
@@ -833,12 +860,16 @@ void MainWindow::saveSettings()
         return;
     }
 
+    bool focusLengthChanged = (newFocusMinutes != focusMinutes);
     focusMinutes = newFocusMinutes;
     notificationsEnabled = newNotifications;
     dailyStudyHours = newDailyStudyHours;
     dailyReminderEnabled = newDailyReminderEnabled;
     dailyReminderTime = newDailyReminderTime;
-    resetTimer();
+
+    if (focusLengthChanged)
+        resetTimer();
+
     refreshAll();
     statusBar()->showMessage("Settings saved.", 5000);
     checkReminders();
@@ -903,7 +934,16 @@ void MainWindow::checkReminders()
         if (!deadline.isValid() || now.secsTo(deadline) > 24 * 60 * 60)
             continue;
 
-        QString reminderKey = task.name + "|" + task.subject + "|" + task.deadline;
+        QString safeName = task.name;
+        QString safeSubject = task.subject;
+        safeName.replace("|", "/");
+        safeName.replace("\n", " ");
+        safeName.replace("\r", " ");
+        safeSubject.replace("|", "/");
+        safeSubject.replace("\n", " ");
+        safeSubject.replace("\r", " ");
+        QString reminderKey = safeName + "|" + safeSubject + "|" + task.deadline;
+
         if (remindedDeadlines.contains(reminderKey))
             continue;
 
@@ -911,5 +951,9 @@ void MainWindow::checkReminders()
         QString detail = deadline < now ? "This task is overdue: " : "Due within 24 hours: ";
         sendNotification(title, detail + task.name + " (" + task.subject + ")");
         remindedDeadlines.insert(reminderKey);
+
+        if (!TaskStorage::saveRemindedDeadlines(remindedDeadlines)) {
+            statusBar()->showMessage("Could not save the deadline reminder history.", 8000);
+        }
     }
 }
