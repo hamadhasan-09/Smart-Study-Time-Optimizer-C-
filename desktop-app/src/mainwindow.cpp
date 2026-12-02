@@ -186,7 +186,7 @@ QWidget *MainWindow::createDashboardPage()
     connect(startRecommendedButton, &QPushButton::clicked, this, [this]() {
         changePage(2);
         int taskIndex = recommendedTaskIndex();
-        if (focusTaskCombo && taskIndex >= 0) {
+        if (focusTaskCombo && activeFocusTaskName.isEmpty() && taskIndex >= 0) {
             int comboIndex = focusTaskCombo->findData(taskIndex);
             if (comboIndex >= 0)
                 focusTaskCombo->setCurrentIndex(comboIndex);
