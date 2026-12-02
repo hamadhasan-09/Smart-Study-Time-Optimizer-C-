@@ -13,6 +13,7 @@ class TaskDialog : public QDialog
 public:
     explicit TaskDialog(QWidget *parent = nullptr, const Task *task = nullptr);
     Task getTask() const;
+    bool hasValidInput() const;
 
 private:
     QLineEdit *nameEdit;
