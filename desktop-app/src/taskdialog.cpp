@@ -7,6 +7,7 @@
 #include <QFormLayout>
 #include <QLineEdit>
 #include <QLabel>
+#include <QMessageBox>
 #include <QVBoxLayout>
 
 TaskDialog::TaskDialog(QWidget *parent, const Task *task)
@@ -16,9 +17,11 @@ TaskDialog::TaskDialog(QWidget *parent, const Task *task)
     setMinimumWidth(390);
 
     nameEdit = new QLineEdit(this);
+    nameEdit->setObjectName("taskNameEdit");
     nameEdit->setPlaceholderText("For example: Revise Chapter 2");
 
     subjectEdit = new QLineEdit(this);
+    subjectEdit->setObjectName("taskSubjectEdit");
     subjectEdit->setPlaceholderText("For example: Applied Physics");
 
     priorityCombo = new QComboBox(this);
@@ -28,9 +31,9 @@ TaskDialog::TaskDialog(QWidget *parent, const Task *task)
     deadlineCombo->addItems({"No", "Yes"});
 
     deadlineEdit = new QDateTimeEdit(QDateTime::currentDateTime(), this);
+    deadlineEdit->setObjectName("taskDeadlineEdit");
     deadlineEdit->setCalendarPopup(true);
     deadlineEdit->setDisplayFormat("dd MMM yyyy, hh:mm AP");
-    deadlineEdit->setMinimumDateTime(QDateTime::currentDateTime());
     deadlineEdit->setVisible(false);
     QLabel *deadlineLabel = new QLabel("Deadline date and time:", this);
     deadlineLabel->setVisible(false);
@@ -51,13 +54,23 @@ TaskDialog::TaskDialog(QWidget *parent, const Task *task)
 
     QDialogButtonBox *buttons = new QDialogButtonBox(
         QDialogButtonBox::Save | QDialogButtonBox::Cancel, this);
-    connect(buttons, &QDialogButtonBox::accepted, this, &QDialog::accept);
+    connect(buttons, &QDialogButtonBox::accepted, this, [this]() {
+        if (!hasValidInput()) {
+            QMessageBox::warning(this, "Missing Information",
+                                 "Please enter both the task name and subject.");
+            return;
+        }
+
+        accept();
+    });
     connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
 
     QVBoxLayout *layout = new QVBoxLayout(this);
     layout->addLayout(form);
     layout->addWidget(buttons);
     setLayout(layout);
+
+    QDateTime minimumDeadline = QDateTime::currentDateTime();
 
     if (task)
     {
@@ -69,10 +82,22 @@ TaskDialog::TaskDialog(QWidget *parent, const Task *task)
         if (task->hasDeadline)
         {
             QDateTime savedDeadline = QDateTime::fromString(task->deadline, Qt::ISODate);
-            if (savedDeadline.isValid())
+            if (savedDeadline.isValid()) {
                 deadlineEdit->setDateTime(savedDeadline);
+                if (savedDeadline < minimumDeadline)
+                    minimumDeadline = savedDeadline;
+            }
         }
     }
+
+    // Preserve an existing overdue deadline when another field is edited.
+    deadlineEdit->setMinimumDateTime(minimumDeadline);
+}
+
+bool TaskDialog::hasValidInput() const
+{
+    return !nameEdit->text().trimmed().isEmpty() &&
+           !subjectEdit->text().trimmed().isEmpty();
 }
 
 Task TaskDialog::getTask() const
