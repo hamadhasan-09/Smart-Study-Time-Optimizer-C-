@@ -2,16 +2,21 @@
   "version": "0.2.0",
   "configurations": [
     {
-      "name": "Debug Smart Study Time Optimizer",
+      "name": "Run Smart Study Time Optimizer",
       "type": "cppvsdbg",
       "request": "launch",
-      "program": "${workspaceFolder}\\study.exe",
+      "program": "${workspaceFolder}\\desktop-app\\build\\SmartStudyTimeOptimizer.exe",
       "args": [],
       "stopAtEntry": false,
-      "cwd": "${workspaceFolder}",
-      "environment": [],
+      "cwd": "${workspaceFolder}\\desktop-app\\build",
+      "environment": [
+        {
+          "name": "PATH",
+          "value": "C:\\Qt\\6.12.0\\msvc2022_64\\bin;${env:PATH}"
+        }
+      ],
       "externalConsole": false,
-      "preLaunchTask": "Build Smart Study Time Optimizer"
+      "preLaunchTask": "Build Desktop App"
     }
   ]
 }

@@ -3,6 +3,8 @@
 
 #include "task.h"
 #include <QMainWindow>
+#include <QSet>
+#include <QTime>
 #include <QTimer>
 #include <vector>
 
@@ -15,6 +17,8 @@ class QComboBox;
 class QProgressBar;
 class QSpinBox;
 class QCheckBox;
+class QTimeEdit;
+class QSystemTrayIcon;
 
 class MainWindow : public QMainWindow
 {
@@ -24,11 +28,20 @@ public:
 private:
     std::vector<Task> tasks;
     std::vector<StudySession> sessions;
+
     QTimer *studyTimer;
+    QTimer *reminderTimer;
+    QSystemTrayIcon *trayIcon;
+
     int remainingSeconds;
     bool timerRunning;
     int focusMinutes;
     bool notificationsEnabled;
+    int dailyStudyHours;
+    bool dailyReminderEnabled;
+    QTime dailyReminderTime;
+    QString lastDailyReminderDate;
+    QSet<QString> remindedDeadlines;
 
     QStackedWidget *pageStack;
     QPushButton *dashboardNav;
@@ -54,7 +67,10 @@ private:
     QListWidget *sessionList;
 
     QSpinBox *focusMinutesSpin;
+    QSpinBox *dailyStudyHoursSpin;
     QCheckBox *notificationsCheck;
+    QCheckBox *dailyReminderCheck;
+    QTimeEdit *dailyReminderTimeEdit;
 
     QWidget *createDashboardPage();
     QWidget *createTasksPage();
@@ -81,6 +97,8 @@ private:
     void timerTick();
     void finishStudySession();
     void saveSettings();
+    void checkReminders();
+    void sendNotification(const QString &title, const QString &message);
 };
 
 #endif // MAINWINDOW_H

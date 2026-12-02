@@ -2,6 +2,7 @@
 
 #include <QCoreApplication>
 #include <QDateTime>
+#include <QTime>
 #include <fstream>
 #include <sstream>
 #include <string>
@@ -125,7 +126,7 @@ int TaskStorage::loadFocusMinutes()
 {
     std::ifstream file(filePath("settings.txt").toStdString());
     int minutes = 25;
-    bool notifications = true;
+    int notifications = 1;
 
     if (file.is_open())
         file >> minutes >> notifications;
@@ -140,20 +141,105 @@ bool TaskStorage::loadNotificationsEnabled()
 {
     std::ifstream file(filePath("settings.txt").toStdString());
     int minutes = 25;
-    bool notifications = true;
+    int notifications = 1;
 
     if (file.is_open())
         file >> minutes >> notifications;
 
-    return notifications;
+    return notifications != 0;
 }
 
-bool TaskStorage::saveSettings(int focusMinutes, bool notificationsEnabled)
+int TaskStorage::loadDailyStudyHours()
+{
+    std::ifstream file(filePath("settings.txt").toStdString());
+    int minutes = 25;
+    int notifications = 1;
+    int hours = 3;
+
+    if (file.is_open()) {
+        file >> minutes >> notifications;
+        if (!(file >> hours))
+            hours = 3;
+    }
+
+    if (hours < 1 || hours > 12)
+        hours = 3;
+
+    return hours;
+}
+
+bool TaskStorage::loadDailyReminderEnabled()
+{
+    std::ifstream file(filePath("settings.txt").toStdString());
+    int minutes = 25;
+    int notifications = 1;
+    int hours = 3;
+    int enabled = 1;
+
+    if (file.is_open()) {
+        file >> minutes >> notifications;
+        if (!(file >> hours >> enabled))
+            return true;
+    }
+
+    return enabled != 0;
+}
+
+QTime TaskStorage::loadDailyReminderTime()
+{
+    std::ifstream file(filePath("settings.txt").toStdString());
+    int minutes = 25;
+    int notifications = 1;
+    int hours = 3;
+    int enabled = 1;
+    int hour = 9;
+    int minute = 0;
+
+    if (file.is_open()) {
+        file >> minutes >> notifications;
+        if (!(file >> hours >> enabled >> hour >> minute))
+            return QTime(9, 0);
+    }
+
+    QTime reminderTime(hour, minute);
+    return reminderTime.isValid() ? reminderTime : QTime(9, 0);
+}
+
+QString TaskStorage::loadLastDailyReminderDate()
+{
+    std::ifstream file(filePath("settings.txt").toStdString());
+    int minutes = 25;
+    int notifications = 1;
+    int hours = 3;
+    int enabled = 1;
+    int hour = 9;
+    int minute = 0;
+    std::string date;
+
+    if (file.is_open() &&
+        (file >> minutes >> notifications >> hours >> enabled >> hour >> minute >> date)) {
+        return QString::fromStdString(date);
+    }
+
+    return "";
+}
+
+bool TaskStorage::saveSettings(int focusMinutes, bool notificationsEnabled,
+                               int dailyStudyHours, bool dailyReminderEnabled,
+                               const QTime &dailyReminderTime,
+                               const QString &lastDailyReminderDate)
 {
     std::ofstream file(filePath("settings.txt").toStdString(), std::ios::trunc);
     if (!file.is_open())
         return false;
 
-    file << focusMinutes << ' ' << (notificationsEnabled ? 1 : 0) << '\n';
+    file << focusMinutes << ' '
+         << (notificationsEnabled ? 1 : 0) << ' '
+         << dailyStudyHours << ' '
+         << (dailyReminderEnabled ? 1 : 0) << ' '
+         << dailyReminderTime.hour() << ' '
+         << dailyReminderTime.minute() << ' '
+         << lastDailyReminderDate.toStdString() << '\n';
+
     return file.good();
 }

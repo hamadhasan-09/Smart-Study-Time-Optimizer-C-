@@ -19,6 +19,22 @@ qt_add_executable(SmartStudyTimeOptimizer
     src/taskdialog.cpp
     src/taskstorage.h
     src/taskstorage.cpp
+    src/studyplanner.h
+    src/studyplanner.cpp
 )
 
 target_link_libraries(SmartStudyTimeOptimizer PRIVATE Qt6::Widgets)
+
+include(CTest)
+
+if(BUILD_TESTING)
+    qt_add_executable(SmartStudyTimeOptimizerTests
+        tests/studyplanner_tests.cpp
+        src/task.h
+        src/studyplanner.h
+        src/studyplanner.cpp
+    )
+
+    target_link_libraries(SmartStudyTimeOptimizerTests PRIVATE Qt6::Core)
+    add_test(NAME StudyPlannerTests COMMAND SmartStudyTimeOptimizerTests)
+endif()

@@ -1,6 +1,7 @@
 #include "mainwindow.h"
 #include "taskdialog.h"
 #include "taskstorage.h"
+#include "studyplanner.h"
 
 #include <QAbstractItemView>
 #include <QCheckBox>
@@ -16,6 +17,10 @@
 #include <QProgressBar>
 #include <QPushButton>
 #include <QSpinBox>
+#include <QStatusBar>
+#include <QStyle>
+#include <QSystemTrayIcon>
+#include <QTimeEdit>
 #include <QStackedWidget>
 #include <QTableWidget>
 #include <QTableWidgetItem>
@@ -52,7 +57,10 @@ MainWindow::MainWindow(QWidget *parent)
       remainingSeconds(25 * 60),
       timerRunning(false),
       focusMinutes(25),
-      notificationsEnabled(true)
+      notificationsEnabled(true),
+      dailyStudyHours(3),
+      dailyReminderEnabled(true),
+      dailyReminderTime(9, 0)
 {
     setWindowTitle("Smart Study Time Optimizer");
     resize(1120, 720);
@@ -62,11 +70,25 @@ MainWindow::MainWindow(QWidget *parent)
     sessions = TaskStorage::loadSessions();
     focusMinutes = TaskStorage::loadFocusMinutes();
     notificationsEnabled = TaskStorage::loadNotificationsEnabled();
+    dailyStudyHours = TaskStorage::loadDailyStudyHours();
+    dailyReminderEnabled = TaskStorage::loadDailyReminderEnabled();
+    dailyReminderTime = TaskStorage::loadDailyReminderTime();
+    lastDailyReminderDate = TaskStorage::loadLastDailyReminderDate();
     remainingSeconds = focusMinutes * 60;
 
     studyTimer = new QTimer(this);
     studyTimer->setInterval(1000);
     connect(studyTimer, &QTimer::timeout, this, [this]() { timerTick(); });
+
+    reminderTimer = new QTimer(this);
+    reminderTimer->setInterval(30000);
+    connect(reminderTimer, &QTimer::timeout, this, [this]() { checkReminders(); });
+    reminderTimer->start();
+
+    trayIcon = new QSystemTrayIcon(style()->standardIcon(QStyle::SP_ComputerIcon), this);
+    trayIcon->setToolTip("Smart Study Time Optimizer");
+    if (QSystemTrayIcon::isSystemTrayAvailable())
+        trayIcon->show();
 
     QWidget *central = new QWidget(this);
     QHBoxLayout *mainLayout = new QHBoxLayout(central);
@@ -129,6 +151,7 @@ MainWindow::MainWindow(QWidget *parent)
 
     changePage(0);
     refreshAll();
+    QTimer::singleShot(2000, this, [this]() { checkReminders(); });
 }
 
 QWidget *MainWindow::createDashboardPage()
@@ -161,8 +184,12 @@ QWidget *MainWindow::createDashboardPage()
     focusLayout->addWidget(startRecommendedButton, 0, Qt::AlignLeft);
     connect(startRecommendedButton, &QPushButton::clicked, this, [this]() {
         changePage(2);
-        if (focusTaskCombo && recommendedTaskIndex() >= 0)
-            focusTaskCombo->setCurrentText(tasks[recommendedTaskIndex()].name);
+        int taskIndex = recommendedTaskIndex();
+        if (focusTaskCombo && taskIndex >= 0) {
+            int comboIndex = focusTaskCombo->findData(taskIndex);
+            if (comboIndex >= 0)
+                focusTaskCombo->setCurrentIndex(comboIndex);
+        }
     });
 
     QFrame *progressCard = makeCard(page);
@@ -396,16 +423,35 @@ QWidget *MainWindow::createSettingsPage()
     focusMinutesSpin->setRange(5, 180);
     focusMinutesSpin->setSuffix(" minutes");
     focusMinutesSpin->setValue(focusMinutes);
-    notificationsCheck = new QCheckBox("Show a message when a study timer finishes", settingsCard);
+
+    dailyStudyHoursSpin = new QSpinBox(settingsCard);
+    dailyStudyHoursSpin->setRange(1, 12);
+    dailyStudyHoursSpin->setSuffix(" hours");
+    dailyStudyHoursSpin->setValue(dailyStudyHours);
+
+    notificationsCheck = new QCheckBox("Enable desktop notifications", settingsCard);
     notificationsCheck->setChecked(notificationsEnabled);
+
+    dailyReminderCheck = new QCheckBox("Send me a daily study-plan reminder", settingsCard);
+    dailyReminderCheck->setChecked(dailyReminderEnabled);
+
+    dailyReminderTimeEdit = new QTimeEdit(dailyReminderTime, settingsCard);
+    dailyReminderTimeEdit->setDisplayFormat("hh:mm AP");
+    dailyReminderTimeEdit->setEnabled(dailyReminderEnabled);
+    connect(dailyReminderCheck, &QCheckBox::toggled, dailyReminderTimeEdit,
+            &QTimeEdit::setEnabled);
+
     form->addRow("Default focus session:", focusMinutesSpin);
-    form->addRow("Reminders:", notificationsCheck);
+    form->addRow("Available study time per day:", dailyStudyHoursSpin);
+    form->addRow("Notifications:", notificationsCheck);
+    form->addRow("Daily focus reminder:", dailyReminderCheck);
+    form->addRow("Reminder time:", dailyReminderTimeEdit);
     cardLayout->addLayout(form);
 
     QPushButton *saveButton = new QPushButton("Save Settings", settingsCard);
     saveButton->setObjectName("primaryButton");
     cardLayout->addWidget(saveButton, 0, Qt::AlignLeft);
-    QLabel *storageNote = new QLabel("Your tasks, progress and settings are saved in local TXT files beside the application.", settingsCard);
+    QLabel *storageNote = new QLabel("Tasks, progress and settings are saved in local TXT files. Scheduled reminders work while the app is running.", settingsCard);
     storageNote->setObjectName("mutedText");
     storageNote->setWordWrap(true);
     cardLayout->addWidget(storageNote);
@@ -442,40 +488,13 @@ void MainWindow::refreshAll()
 
 int MainWindow::recommendedTaskIndex() const
 {
-    int bestIndex = -1;
+    std::vector<StudyPlanItem> plan = StudyPlanner::createPlan(
+        tasks, dailyStudyHours, QDateTime::currentDateTime());
 
-    for (int i = 0; i < static_cast<int>(tasks.size()); ++i)
-    {
-        if (tasks[i].completed)
-            continue;
+    if (plan.empty())
+        return -1;
 
-        if (bestIndex == -1)
-        {
-            bestIndex = i;
-            continue;
-        }
-
-        int currentPriority = priorityValue(tasks[i].priority);
-        int bestPriority = priorityValue(tasks[bestIndex].priority);
-
-        if (currentPriority > bestPriority)
-        {
-            bestIndex = i;
-        }
-        else if (currentPriority == bestPriority && tasks[i].hasDeadline && !tasks[bestIndex].hasDeadline)
-        {
-            bestIndex = i;
-        }
-        else if (currentPriority == bestPriority && tasks[i].hasDeadline && tasks[bestIndex].hasDeadline)
-        {
-            QDateTime currentDate = QDateTime::fromString(tasks[i].deadline, Qt::ISODate);
-            QDateTime bestDate = QDateTime::fromString(tasks[bestIndex].deadline, Qt::ISODate);
-            if (currentDate.isValid() && bestDate.isValid() && currentDate < bestDate)
-                bestIndex = i;
-        }
-    }
-
-    return bestIndex;
+    return plan.front().taskIndex;
 }
 
 void MainWindow::refreshDashboard()
@@ -492,31 +511,44 @@ void MainWindow::refreshDashboard()
     dashboardProgressLabel->setText(QString("%1 of %2 tasks completed").arg(completed).arg(total));
     dashboardProgressBar->setValue(percent);
 
-    int nextTask = recommendedTaskIndex();
-    if (nextTask == -1)
-        recommendedTaskLabel->setText(total == 0 ? "Add your first study task to get started." : "All tasks are completed. Good work!");
-    else
-        recommendedTaskLabel->setText(tasks[nextTask].name + "\n" + tasks[nextTask].subject + "  |  " + tasks[nextTask].priority + " priority");
-    dashboardTaskList->clear();
-    if (tasks.empty())
-    {
-        dashboardTaskList->addItem("No tasks yet. Add a task from My Tasks.");
+    std::vector<StudyPlanItem> plan = StudyPlanner::createPlan(
+        tasks, dailyStudyHours, QDateTime::currentDateTime());
+
+    if (plan.empty()) {
+        recommendedTaskLabel->setText(total == 0
+            ? "Add your first study task to get started."
+            : "All tasks are completed. Good work!");
+    } else {
+        const Task &nextTask = tasks[plan.front().taskIndex];
+        recommendedTaskLabel->setText(
+            nextTask.name + "\n" + nextTask.subject + "  |  " +
+            nextTask.priority + " priority  |  " +
+            QString::number(plan.front().suggestedMinutes) + " min today");
     }
-    else
-    {
-        for (const Task &task : tasks)
-        {
-            QString status = task.completed ? "Completed" : "Pending";
-            QString line = QString("%1   |   %2   |   %3")
-                               .arg(task.name).arg(task.priority).arg(status);
-            if (task.hasDeadline)
-            {
+
+    dashboardTaskList->clear();
+    if (plan.empty()) {
+        dashboardTaskList->addItem("No pending tasks. Add a task from My Tasks.");
+    } else {
+        for (const StudyPlanItem &item : plan) {
+            const Task &task = tasks[item.taskIndex];
+            QString line = QString("%1 min   |   %2   |   %3   |   %4 priority")
+                               .arg(item.suggestedMinutes)
+                               .arg(task.name)
+                               .arg(task.subject)
+                               .arg(task.priority);
+            if (task.hasDeadline) {
                 QDateTime date = QDateTime::fromString(task.deadline, Qt::ISODate);
                 if (date.isValid())
-                    line += "   |   " + date.toString("dd MMM, hh:mm AP");
+                    line += "   |   Due " + date.toString("dd MMM, hh:mm AP");
             }
             dashboardTaskList->addItem(line);
         }
+    }
+
+    for (const Task &task : tasks) {
+        if (task.completed)
+            dashboardTaskList->addItem("Completed  |  " + task.name);
     }
 }
 
@@ -547,19 +579,23 @@ void MainWindow::refreshFocusTasks()
     if (!focusTaskCombo)
         return;
 
-    QString previousTask = focusTaskCombo->currentText();
+    QString previousTask = focusTaskCombo->currentData().toString();
     focusTaskCombo->clear();
 
-    for (const Task &task : tasks)
-    {
-        if (!task.completed)
-            focusTaskCombo->addItem(task.name);
+    for (int i = 0; i < static_cast<int>(tasks.size()); ++i) {
+        if (!tasks[i].completed) {
+            QString label = tasks[i].name + " — " + tasks[i].subject;
+            focusTaskCombo->addItem(label, i);
+        }
     }
 
-    if (focusTaskCombo->count() == 0)
-        focusTaskCombo->addItem("General Study Session");
-    else if (focusTaskCombo->findText(previousTask) >= 0)
-        focusTaskCombo->setCurrentText(previousTask);
+    if (focusTaskCombo->count() == 0) {
+        focusTaskCombo->addItem("General Study Session", -1);
+    } else {
+        int previousIndex = focusTaskCombo->findData(previousTask.toInt());
+        if (!previousTask.isEmpty() && previousIndex >= 0)
+            focusTaskCombo->setCurrentIndex(previousIndex);
+    }
 }
 
 void MainWindow::refreshProgress()
@@ -729,6 +765,7 @@ void MainWindow::startOrPauseTimer()
 
     studyTimer->start();
     timerRunning = true;
+    focusTaskCombo->setEnabled(false);
     startPauseButton->setText("Pause");
 }
 
@@ -737,6 +774,7 @@ void MainWindow::resetTimer()
     studyTimer->stop();
     timerRunning = false;
     remainingSeconds = focusMinutes * 60;
+    focusTaskCombo->setEnabled(true);
     startPauseButton->setText("Start");
     updateTimerLabel();
 }
@@ -757,6 +795,7 @@ void MainWindow::finishStudySession()
     studyTimer->stop();
     timerRunning = false;
     startPauseButton->setText("Start");
+    focusTaskCombo->setEnabled(true);
 
     StudySession session;
     session.date = QDate::currentDate().toString(Qt::ISODate);
@@ -773,16 +812,22 @@ void MainWindow::finishStudySession()
     refreshProgress();
     refreshDashboard();
 
-    if (notificationsEnabled)
-        QMessageBox::information(this, "Study Session Complete", "Your focus session is complete. Take a short break.");
+    sendNotification("Study session complete",
+                      "You finished a " + QString::number(focusMinutes) +
+                      "-minute session. Take a short break.");
 }
 
 void MainWindow::saveSettings()
 {
     int newFocusMinutes = focusMinutesSpin->value();
     bool newNotifications = notificationsCheck->isChecked();
+    int newDailyStudyHours = dailyStudyHoursSpin->value();
+    bool newDailyReminderEnabled = dailyReminderCheck->isChecked();
+    QTime newDailyReminderTime = dailyReminderTimeEdit->time();
 
-    if (!TaskStorage::saveSettings(newFocusMinutes, newNotifications))
+    if (!TaskStorage::saveSettings(newFocusMinutes, newNotifications,
+                                   newDailyStudyHours, newDailyReminderEnabled,
+                                   newDailyReminderTime, lastDailyReminderDate))
     {
         QMessageBox::critical(this, "Save Error", "Could not save settings.txt.");
         return;
@@ -790,6 +835,81 @@ void MainWindow::saveSettings()
 
     focusMinutes = newFocusMinutes;
     notificationsEnabled = newNotifications;
+    dailyStudyHours = newDailyStudyHours;
+    dailyReminderEnabled = newDailyReminderEnabled;
+    dailyReminderTime = newDailyReminderTime;
     resetTimer();
-    QMessageBox::information(this, "Settings Saved", "Your settings have been saved.");
+    refreshAll();
+    statusBar()->showMessage("Settings saved.", 5000);
+    checkReminders();
+}
+
+void MainWindow::sendNotification(const QString &title, const QString &message)
+{
+    if (!notificationsEnabled)
+        return;
+
+    if (trayIcon && trayIcon->isVisible() && QSystemTrayIcon::supportsMessages()) {
+        trayIcon->showMessage(title, message, QSystemTrayIcon::Information, 8000);
+    } else {
+        statusBar()->showMessage(title + ": " + message, 15000);
+    }
+}
+
+void MainWindow::checkReminders()
+{
+    if (!notificationsEnabled)
+        return;
+
+    QDateTime now = QDateTime::currentDateTime();
+    QString today = now.date().toString(Qt::ISODate);
+
+    if (dailyReminderEnabled && now.time() >= dailyReminderTime &&
+        lastDailyReminderDate != today) {
+        std::vector<StudyPlanItem> plan = StudyPlanner::createPlan(
+            tasks, dailyStudyHours, now);
+
+        QString message;
+        if (plan.empty()) {
+            message = "No pending tasks. Add a study task when you are ready.";
+        } else {
+            for (int i = 0; i < static_cast<int>(plan.size()) && i < 3; ++i) {
+                const StudyPlanItem &item = plan[i];
+                const Task &task = tasks[item.taskIndex];
+                if (!message.isEmpty())
+                    message += "\n";
+                message += QString("%1 min: %2 (%3)")
+                               .arg(item.suggestedMinutes)
+                               .arg(task.name)
+                               .arg(task.subject);
+            }
+        }
+
+        sendNotification("Your study plan for today", message);
+        lastDailyReminderDate = today;
+
+        if (!TaskStorage::saveSettings(focusMinutes, notificationsEnabled,
+                                       dailyStudyHours, dailyReminderEnabled,
+                                       dailyReminderTime, lastDailyReminderDate)) {
+            statusBar()->showMessage("Could not save the daily reminder date.", 8000);
+        }
+    }
+
+    for (const Task &task : tasks) {
+        if (task.completed || !task.hasDeadline)
+            continue;
+
+        QDateTime deadline = QDateTime::fromString(task.deadline, Qt::ISODate);
+        if (!deadline.isValid() || now.secsTo(deadline) > 24 * 60 * 60)
+            continue;
+
+        QString reminderKey = task.name + "|" + task.subject + "|" + task.deadline;
+        if (remindedDeadlines.contains(reminderKey))
+            continue;
+
+        QString title = deadline < now ? "Study task overdue" : "Deadline approaching";
+        QString detail = deadline < now ? "This task is overdue: " : "Due within 24 hours: ";
+        sendNotification(title, detail + task.name + " (" + task.subject + ")");
+        remindedDeadlines.insert(reminderKey);
+    }
 }

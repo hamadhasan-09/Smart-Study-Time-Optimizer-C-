@@ -2,6 +2,7 @@
 #define TASKSTORAGE_H
 
 #include "task.h"
+#include <QTime>
 #include <vector>
 
 class TaskStorage
@@ -15,7 +16,15 @@ public:
 
     static int loadFocusMinutes();
     static bool loadNotificationsEnabled();
-    static bool saveSettings(int focusMinutes, bool notificationsEnabled);
+    static int loadDailyStudyHours();
+    static bool loadDailyReminderEnabled();
+    static QTime loadDailyReminderTime();
+    static QString loadLastDailyReminderDate();
+
+    static bool saveSettings(int focusMinutes, bool notificationsEnabled,
+                             int dailyStudyHours, bool dailyReminderEnabled,
+                             const QTime &dailyReminderTime,
+                             const QString &lastDailyReminderDate);
 
 private:
     static QString filePath(const QString &fileName);

@@ -1,52 +1,82 @@
 # Smart Study Time Optimizer — Desktop App
 
-This folder contains the Qt Widgets desktop version of the Smart Study Time Optimizer mini-project. It is kept separate from the original console-based C++ version in the repository root.
+The desktop version is the main project. It is a local Windows application built with C++ and Qt Widgets.
 
-## Features in this starter version
+## Features
 
-- Dashboard with a next-task recommendation based on priority and deadlines.
-- Add, edit, delete and complete study tasks.
-- High, Medium and Low task priorities.
-- Optional deadline selector (Yes / No). Date and time fields appear only when Yes is selected.
-- Focus timer linked to a selected task.
-- Local progress tracking for completed focus sessions.
-- Settings for focus-session length and timer-finished message.
+- **Dashboard:** shows the next task to focus on and today's suggested study plan.
+- **Study-time allocation:** divides the available daily study time across unfinished tasks.
+- **Priority and deadline rules:** High, Medium and Low priorities are combined with deadline urgency.
+- **Task management:** add, edit, delete and complete tasks.
+- **Optional deadline:** choose Yes or No. The date and time controls appear only when Yes is selected.
+- **Focus timer:** start, pause, resume and reset a timer for a selected task.
+- **Desktop reminders:** daily study-plan reminder and deadline alerts while the application is running.
+- **Progress:** saves completed focus sessions and shows completed tasks, pending tasks and total focus time.
+- **Settings:** change the focus-session length, daily study hours, notification setting and daily reminder time.
+
+## Study-plan calculation
+
+Each unfinished task starts with a score:
+
+- High priority: 3
+- Medium priority: 2
+- Low priority: 1
+
+Deadline urgency is added to that score:
+
+- Overdue: +4
+- Due within 24 hours: +3
+- Due within 3 days: +2
+- Due later than 3 days: +1
+
+The application shares the available daily study minutes between unfinished tasks in proportion to their scores. The minutes allocated across all tasks add up to the daily study time selected in Settings.
+
+This is a simple rule-based calculation. It does not use an AI model or an online service.
 
 ## Technology
 
 - C++17
 - Qt 6 Widgets
-- C++ file handling with `ifstream` and `ofstream`
-- Local TXT files (no SQLite, cloud database or AI model)
+- C++ file handling using ifstream and ofstream
+- Local TXT files; no SQLite or cloud database
 
-## Build on Windows
+## Build in VS Code on Windows
 
-Open this `desktop-app` folder in VS Code. Make sure the MSVC C++ compiler, CMake, Ninja and a matching Qt 6 MSVC kit are installed.
+The repository includes a VS Code build task. Open the repository's main folder and press **Ctrl+Shift+B**.
 
-Example commands for Qt installed at `C:\Qt\6.12.0\msvc2022_64`:
+Requirements:
+- Visual Studio 2022 C++ Build Tools
+- CMake
+- Ninja
+- Qt 6 for the MSVC 2022 64-bit kit
 
-```powershell
-cmake -S . -B build -G Ninja -DCMAKE_PREFIX_PATH="C:/Qt/6.12.0/msvc2022_64"
-cmake --build build
-$env:PATH = "C:\Qt\6.12.0\msvc2022_64\bin;" + $env:PATH
-.\build\SmartStudyTimeOptimizer.exe
-```
+The build script looks for Qt at C:\Qt\6.12.0\msvc2022_64. To use a different folder, run:
 
-Use the actual Qt installation path on your computer. The Qt kit and compiler must match (MSVC with MSVC, or MinGW with MinGW).
+    .\scripts\build-desktop-app.ps1 -QtPath "C:\Your\Qt\Version\msvc2022_64"
 
-## Local data files
+The script configures the desktop app, builds it and runs the study-planner tests. The executable is created in desktop-app\build.
 
-The application creates these files beside the executable when needed:
+To run it manually after building:
 
-- `tasks.txt` — study tasks, priority, optional deadline and completion status.
-- `progress.txt` — completed focus sessions.
-- `settings.txt` — focus duration and timer-finished notification preference.
+    $env:PATH = "C:\Qt\6.12.0\msvc2022_64\bin;" + $env:PATH
+    .\desktop-app\build\SmartStudyTimeOptimizer.exe
 
-Keep these files to preserve saved data.
+Use the Qt bin folder that matches your installed Qt kit.
 
-## Current limitations
+## Local data
 
-- Recommendations use simple priority and deadline rules, not AI.
-- Deadline notifications are not implemented; the current notification is shown when a focus timer finishes.
-- A focus session is saved when the timer reaches zero. Pausing or resetting does not save a session.
-- This source has not yet been compiled on the target Windows PC. Build and test it locally before treating it as submission-ready.
+The application stores these files beside the executable:
+
+- tasks.txt — task names, subjects, priorities, deadlines and completion status.
+- progress.txt — completed focus sessions.
+- settings.txt — focus duration, daily hours and reminder preferences.
+
+Keep these files to preserve your data. The application does not upload them.
+
+## Reminder behavior
+
+Daily reminders and deadline alerts are delivered through the Windows notification area when supported. They run only while the desktop application is open. Closing the app stops its reminders. The timer-completion message is also shown when a focus session finishes.
+
+## Project boundaries
+
+This version is designed as a straightforward university C++ project. It uses local files and simple priority rules. AI features, account systems, cloud storage, application blocking and complex analytics are outside the current scope.
