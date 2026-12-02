@@ -102,7 +102,6 @@ std::vector<StudySession> TaskStorage::loadSessions()
 
         try
         {
-            StudySession session;
             size_t parsedCharacters = 0;
             int minutes = std::stoi(minutesText, &parsedCharacters);
             if (parsedCharacters != minutesText.size() || minutes < 1 || minutes > 180)
