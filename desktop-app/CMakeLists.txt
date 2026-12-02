@@ -37,4 +37,25 @@ if(BUILD_TESTING)
 
     target_link_libraries(SmartStudyTimeOptimizerTests PRIVATE Qt6::Core)
     add_test(NAME StudyPlannerTests COMMAND SmartStudyTimeOptimizerTests)
+
+    qt_add_executable(TaskStorageTests
+        tests/taskstorage_tests.cpp
+        src/task.h
+        src/taskstorage.h
+        src/taskstorage.cpp
+    )
+    target_link_libraries(TaskStorageTests PRIVATE Qt6::Core)
+    add_test(NAME TaskStorageTests COMMAND TaskStorageTests)
+
+    qt_add_executable(TaskDialogTests
+        tests/taskdialog_tests.cpp
+        src/task.h
+        src/taskdialog.h
+        src/taskdialog.cpp
+    )
+    target_link_libraries(TaskDialogTests PRIVATE Qt6::Widgets)
+    add_test(NAME TaskDialogTests COMMAND TaskDialogTests)
+    set_tests_properties(TaskDialogTests PROPERTIES
+        ENVIRONMENT "QT_QPA_PLATFORM=offscreen"
+    )
 endif()
