@@ -54,9 +54,13 @@ The build script looks for Qt at C:\Qt\6.12.0\msvc2022_64. To use a different fo
 
     .\scripts\build-desktop-app.ps1 -QtPath "C:\Your\Qt\Version\msvc2022_64"
 
-The script configures the desktop app, builds it and runs the study-planner tests. The executable is created in desktop-app\build.
+The script configures the desktop app, builds it, runs the study-planner tests and uses windeployqt to prepare a portable Windows folder. It creates dist\SmartStudyTimeOptimizer and SmartStudyTimeOptimizer-Windows.zip.
 
-To run it manually after building:
+To run the portable version after building, use the folder below or extract SmartStudyTimeOptimizer-Windows.zip:
+
+    .\dist\SmartStudyTimeOptimizer\SmartStudyTimeOptimizer.exe
+
+To run the unbundled build manually:
 
     $env:PATH = "C:\Qt\6.12.0\msvc2022_64\bin;" + $env:PATH
     .\desktop-app\build\SmartStudyTimeOptimizer.exe
