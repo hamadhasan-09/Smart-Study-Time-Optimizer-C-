@@ -1,0 +1,79 @@
+name: Windows Qt Build
+
+on:
+  push:
+    branches:
+      - main
+      - desktop-app-v1
+      - complete-desktop-app
+  pull_request:
+    branches:
+      - main
+      - desktop-app-v1
+
+jobs:
+  build:
+    runs-on: windows-2022
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Install Qt
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: "6.8.3"
+          host: windows
+          target: desktop
+          arch: win64_msvc2022_64
+
+      - name: Configure
+        run: cmake -S desktop-app -B desktop-app/build -G "Visual Studio 17 2022" -A x64 -DCMAKE_PREFIX_PATH="$env:QT_ROOT_DIR"
+
+      - name: Build
+        run: cmake --build desktop-app/build --config Release
+
+      - name: Run planner tests
+        run: ctest --test-dir desktop-app/build -C Release --output-on-failure
+
+      - name: Prepare portable Windows app
+        shell: pwsh
+        run: |
+          $appExe = Join-Path $env:GITHUB_WORKSPACE "desktop-app\build\Release\SmartStudyTimeOptimizer.exe"
+          $deployFolder = Join-Path $env:GITHUB_WORKSPACE "dist\SmartStudyTimeOptimizer"
+          $deployExe = Join-Path $deployFolder "SmartStudyTimeOptimizer.exe"
+          $windeployqt = Join-Path $env:QT_ROOT_DIR "bin\windeployqt.exe"
+          $programFilesX86 = [Environment]::GetFolderPath("ProgramFilesX86")
+          $vswhere = Join-Path $programFilesX86 "Microsoft Visual Studio\Installer\vswhere.exe"
+          if (-not (Test-Path $vswhere)) {
+              throw "Visual Studio Installer was not found."
+          }
+
+          $vsPath = & $vswhere -latest -products "*" -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath |
+              Select-Object -First 1
+          if (-not $vsPath) {
+              throw "Visual Studio C++ tools were not found."
+          }
+
+          $env:VCINSTALLDIR = Join-Path $vsPath "VC\"
+
+          if (-not (Test-Path $appExe)) {
+              throw "Application executable was not found: $appExe"
+          }
+
+          New-Item -ItemType Directory -Path $deployFolder -Force | Out-Null
+          Copy-Item $appExe $deployExe
+          & $windeployqt --release --compiler-runtime --no-translations $deployExe
+          if ($LASTEXITCODE -ne 0) {
+              exit $LASTEXITCODE
+          }
+
+          Compress-Archive -Path (Join-Path $deployFolder "*") -DestinationPath (Join-Path $env:GITHUB_WORKSPACE "SmartStudyTimeOptimizer-Windows.zip") -Force
+
+      - name: Upload portable Windows app
+        uses: actions/upload-artifact@v4
+        with:
+          name: SmartStudyTimeOptimizer-Windows
+          path: SmartStudyTimeOptimizer-Windows.zip
+          if-no-files-found: error
+          retention-days: 14

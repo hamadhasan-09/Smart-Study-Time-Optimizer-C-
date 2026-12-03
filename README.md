@@ -1,45 +1,38 @@
-# Smart-Study-Time-Optimizer-C++
+# Smart Study Time Optimizer
 
-A beginner-level C++ console project that helps students decide what to study and how much time to give each subject.
+A C++ study-planning project. The **Qt desktop application** is the main version; the original beginner-level console program is kept in the repository root as an early implementation.
 
-## Current progress 
-- Enter available study hours.
-- Enter up to 10 subjects, their difficulty (1-5), and days until deadline.
-- Calculate a priority score for each subject.
-- Divide study hours between subjects according to their priority.
-- Show the study time for each subject and suggest which one to study first.
+## Desktop application
 
-## How the priority score works
-Start with the subject's difficulty (1 to 5).
+Open the repository folder in VS Code and press **Ctrl+Shift+B** to build, test and package the Qt desktop app.
 
-- Deadline in 0-2 days: add 3.
-- Deadline in 3-7 days: add 2.
-- Deadline in 8 or more days: add 1.
+The app includes:
+- A dashboard with today's recommended tasks.
+- Daily study-hour allocation based on priority and deadlines.
+- Add, edit, delete and complete task actions.
+- Optional deadline selection.
+- A focus timer with pause, resume and reset.
+- Daily study-plan and approaching-deadline notifications while the app is running.
+- Progress history for completed focus sessions.
+- Local TXT-file storage for tasks, progress and settings.
 
-The program gives more study time to subjects with higher priority scores.
+See the desktop-app/README.md file for the complete feature description and setup instructions.
 
-## Example
-If a student has 4 available hours:
+## Requirements for the desktop app
 
-| Subject | Difficulty | Days left | Priority |
-| --- | ---: | ---: | ---: |
-| Linear Algebra | 5 | 2 | 8 |
-| Programming | 4 | 5 | 6 |
-| Applied Physics | 3 | 9 | 4 |
+- Windows
+- Visual Studio 2022 C++ Build Tools
+- CMake and Ninja
+- Qt 6 MSVC 2022 64-bit
 
-The program divides the 4 hours using these priority scores. Linear Algebra receives the most time and is suggested as the first subject.
+The build script uses C:\Qt\6.12.0\msvc2022_64 by default. A different Qt location can be passed with -QtPath. It creates a portable application folder in dist\SmartStudyTimeOptimizer and a SmartStudyTimeOptimizer-Windows.zip package.
 
-## Run in VS Code (Windows)
-1. Open this project folder in VS Code.
-2. Install Microsoft's C/C++ extension if needed.
-3. Press **Ctrl+Shift+B** to compile using the included MSVC build task (requires Visual Studio C++ Build Tools).
-4. Run `.\study.exe` in the VS Code PowerShell terminal.
+## Original console version
 
-## Development plan
-1. Subject input and display (done)
-2. Priority calculation using difficulty and deadlines (done)
-3. Priority-based study time allocation (done)
-4. Testing, improvements, and a clearer daily schedule (next)
+The main.cpp file contains the earlier console implementation. It accepts available study hours, subject difficulty and deadline distance, then divides the time using priority scores.
 
-## C++ concepts
-Variables, input/output, `if-else` conditions, loops, arrays, and strings.
+The console version remains in the repository and is not replaced by the desktop app.
+
+## Storage and privacy
+
+The desktop application uses tasks.txt, progress.txt and settings.txt beside its executable. It does not require SQLite, a cloud database, an API key or an AI model.
