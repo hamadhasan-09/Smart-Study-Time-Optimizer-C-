@@ -1,7 +1,8 @@
 $ErrorActionPreference = "Stop"
 
 $consoleFolder = $PSScriptRoot
-$vswhere = Join-Path `${env:ProgramFiles(x86)} "Microsoft Visual Studio\Installer\vswhere.exe"
+$programFilesX86 = [Environment]::GetFolderPath("ProgramFilesX86")
+$vswhere = Join-Path $programFilesX86 "Microsoft Visual Studio\Installer\vswhere.exe"
 
 if (-not (Test-Path $vswhere)) {
     throw "Visual Studio Installer was not found. Install Visual Studio C++ Build Tools."
