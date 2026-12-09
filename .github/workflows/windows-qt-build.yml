@@ -4,12 +4,9 @@ on:
   push:
     branches:
       - main
-      - desktop-app-v1
-      - complete-desktop-app
   pull_request:
     branches:
       - main
-      - desktop-app-v1
 
 jobs:
   build:
@@ -28,29 +25,31 @@ jobs:
           arch: win64_msvc2022_64
 
       - name: Configure
-        run: cmake -S desktop-app -B desktop-app/build -G "Visual Studio 17 2022" -A x64 -DCMAKE_PREFIX_PATH="$env:QT_ROOT_DIR"
+        run: cmake -S . -B build -G "Visual Studio 17 2022" -A x64 -DCMAKE_PREFIX_PATH="$env:QT_ROOT_DIR"
 
       - name: Build
-        run: cmake --build desktop-app/build --config Release
+        run: cmake --build build --config Release
 
-      - name: Run planner tests
-        run: ctest --test-dir desktop-app/build -C Release --output-on-failure
+      - name: Run tests
+        run: ctest --test-dir build -C Release --output-on-failure
 
       - name: Prepare portable Windows app
         shell: pwsh
         run: |
-          $appExe = Join-Path $env:GITHUB_WORKSPACE "desktop-app\build\Release\SmartStudyTimeOptimizer.exe"
+          $appExe = Join-Path $env:GITHUB_WORKSPACE "build\Release\SmartStudyTimeOptimizer.exe"
           $deployFolder = Join-Path $env:GITHUB_WORKSPACE "dist\SmartStudyTimeOptimizer"
           $deployExe = Join-Path $deployFolder "SmartStudyTimeOptimizer.exe"
           $windeployqt = Join-Path $env:QT_ROOT_DIR "bin\windeployqt.exe"
           $programFilesX86 = [Environment]::GetFolderPath("ProgramFilesX86")
           $vswhere = Join-Path $programFilesX86 "Microsoft Visual Studio\Installer\vswhere.exe"
+
           if (-not (Test-Path $vswhere)) {
               throw "Visual Studio Installer was not found."
           }
 
           $vsPath = & $vswhere -latest -products "*" -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath |
               Select-Object -First 1
+
           if (-not $vsPath) {
               throw "Visual Studio C++ tools were not found."
           }
@@ -64,6 +63,7 @@ jobs:
           New-Item -ItemType Directory -Path $deployFolder -Force | Out-Null
           Copy-Item $appExe $deployExe
           & $windeployqt --release --compiler-runtime --no-translations $deployExe
+
           if ($LASTEXITCODE -ne 0) {
               exit $LASTEXITCODE
           }

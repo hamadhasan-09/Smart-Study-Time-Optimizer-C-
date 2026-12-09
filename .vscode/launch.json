@@ -5,10 +5,10 @@
       "name": "Run Smart Study Time Optimizer",
       "type": "cppvsdbg",
       "request": "launch",
-      "program": "${workspaceFolder}\\desktop-app\\build\\SmartStudyTimeOptimizer.exe",
+      "program": "${workspaceFolder}\\build\\SmartStudyTimeOptimizer.exe",
       "args": [],
       "stopAtEntry": false,
-      "cwd": "${workspaceFolder}\\desktop-app\\build",
+      "cwd": "${workspaceFolder}\\build",
       "environment": [
         {
           "name": "PATH",

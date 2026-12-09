@@ -1,72 +1,41 @@
-# Prerequisites
-*.d
-
-# Compiled Object files
-*.slo
-*.lo
-*.o
-*.obj
-
-# Precompiled Headers
-*.gch
-*.pch
-
-# Linker files
-*.ilk
-
-# Debugger Files
-*.pdb
-
-# Compiled Dynamic libraries
-*.so
-*.dylib
-*.dll
-*.so.*
-
-# Fortran module files
-*.mod
-*.smod
-
-# Compiled Static libraries
-*.lai
-*.la
-*.a
-*.lib
-
-# Executables
-*.exe
-*.out
-*.app
-
-# Build directories
+# C++ build outputs
 build/
-Build/
 build-*/
-
-# CMake generated files
+Build/
 CMakeFiles/
 CMakeCache.txt
 cmake_install.cmake
 Makefile
 install_manifest.txt
 compile_commands.json
-
-# Temporary files
+*.o
+*.obj
+*.a
+*.lib
+*.dll
+*.so
+*.dylib
+*.exe
+*.out
+*.pdb
+*.ilk
 *.tmp
 *.log
 *.bak
 *.swp
+*.user
 
-# vcpkg
-vcpkg_installed/
-
-# debug information files
-*.dwo
-
-# test output & cache
+# Visual Studio and CMake
+.vs/
 Testing/
-.cache/
 
-# Portable desktop app output
+# Generated portable package
 dist/
 SmartStudyTimeOptimizer-Windows.zip
+
+# Local caches
+.cache/
+.vscode/.cache/
+
+# Archived console build output
+legacy/console/study.exe

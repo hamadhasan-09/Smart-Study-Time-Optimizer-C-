@@ -34,7 +34,6 @@ if(BUILD_TESTING)
         src/studyplanner.h
         src/studyplanner.cpp
     )
-
     target_link_libraries(SmartStudyTimeOptimizerTests PRIVATE Qt6::Core)
     add_test(NAME StudyPlannerTests COMMAND SmartStudyTimeOptimizerTests)
 
