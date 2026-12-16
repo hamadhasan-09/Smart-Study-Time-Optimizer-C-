@@ -50,6 +50,29 @@ int readInt(string prompt, int minimum, int maximum) {
     }
 }
 
+int readIntWithDefault(string prompt, int minimum, int maximum, int defaultValue) {
+    string line;
+
+    while (true) {
+        cout << prompt;
+
+        if (!getline(cin, line)) return defaultValue;
+        if (line.empty()) return defaultValue;
+
+        stringstream input(line);
+        int value;
+        char extra;
+
+        if (input >> value && !(input >> extra) &&
+            value >= minimum && value <= maximum) {
+            return value;
+        }
+
+        cout << "Enter a number between " << minimum << " and " << maximum
+             << ", or press Enter for " << defaultValue << ".\n";
+    }
+}
+
 double readDouble(string prompt, double minimum, double maximum) {
     double value;
 
@@ -348,10 +371,11 @@ void startFocusTimer(vector<Task>& tasks, int selectedIndex = -1, int defaultMin
         }
     }
 
-    int minutes = readInt(
-        "Focus time in minutes (1-180) [default " + to_string(defaultMinutes) + "]: ",
-        1, 180
+    int minutes = readIntWithDefault(
+        "Focus time in minutes (1-180) [Enter for " + to_string(defaultMinutes) + "]: ",
+        1, 180, defaultMinutes
     );
+    if (!cin) return;
 
     int totalSeconds = minutes * 60;
 
