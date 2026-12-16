@@ -1,19 +1,8 @@
-# Compiled program
+# Program output
 study.exe
-*.obj
-*.pdb
-*.ilk
+*.exe
+*.o
 
-# Local application data
+# Saved application data
 tasks.txt
 progress.txt
-
-# Visual Studio
-.vs/
-*.user
-*.suo
-
-# Temporary files
-*.tmp
-*.log
-*.bak
