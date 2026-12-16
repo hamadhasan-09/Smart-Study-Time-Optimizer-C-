@@ -2,7 +2,7 @@
   "version": "2.0.0",
   "tasks": [
     {
-      "label": "Build Desktop App",
+      "label": "Build Console App",
       "type": "process",
       "command": "powershell.exe",
       "args": [
@@ -10,10 +10,10 @@
         "-ExecutionPolicy",
         "Bypass",
         "-File",
-        "${workspaceFolder}\\scripts\\build-desktop-app.ps1"
+        "\${workspaceFolder}\\scripts\\build.ps1"
       ],
       "options": {
-        "cwd": "${workspaceFolder}"
+        "cwd": "\${workspaceFolder}"
       },
       "problemMatcher": [
         "$msCompile"
