@@ -6,6 +6,8 @@
 #include <limits>
 #include <chrono>
 #include <thread>
+#include <sstream>
+#include <algorithm>
 
 using namespace std;
 
@@ -21,32 +23,55 @@ int readNumber(string message, int minimum, int maximum) {
 
     while (true) {
         cout << message;
+
         if (cin >> number && number >= minimum && number <= maximum) {
             cin.ignore(numeric_limits<streamsize>::max(), '\n');
             return number;
         }
 
-        cout << "Please enter a number between " << minimum << " and " << maximum << ".\n";
+        cout << "Please enter a valid number (" << minimum << "-" << maximum << ").\n";
         cin.clear();
         cin.ignore(numeric_limits<streamsize>::max(), '\n');
     }
 }
 
+bool saveTasks(const vector<Task>& tasks) {
+    ofstream file("tasks.txt");
+
+    if (!file) return false;
+
+    for (const Task& task : tasks) {
+        file << task.subject << "|" << task.difficulty << "|"
+             << task.daysLeft << "|" << task.completed << "\n";
+    }
+
+    return file.good();
+}
+
 vector<Task> loadTasks() {
     vector<Task> tasks;
     ifstream file("tasks.txt");
-    Task task;
-    int completed;
+    string line;
 
-    while (getline(file, task.subject, '|')) {
-        if (file >> task.difficulty) {
-            file.ignore(1, '|');
-            if (file >> task.daysLeft) {
-                file.ignore(1, '|');
-                if (file >> completed) {
-                    file.ignore(numeric_limits<streamsize>::max(), '\n');
-                    task.completed = completed == 1;
-                    tasks.push_back(task);
+    while (getline(file, line)) {
+        stringstream row(line);
+        Task task;
+        int completed;
+
+        if (getline(row, task.subject, '|') && row >> task.difficulty) {
+            row.ignore(1, '|');
+
+            if (row >> task.daysLeft) {
+                row.ignore(1, '|');
+
+                if (row >> completed) {
+                    if (!task.subject.empty() &&
+                        task.difficulty >= 1 && task.difficulty <= 5 &&
+                        task.daysLeft >= 0 && task.daysLeft <= 3650 &&
+                        (completed == 0 || completed == 1)) {
+                        task.completed = completed == 1;
+                        tasks.push_back(task);
+                    }
                 }
             }
         }
@@ -55,29 +80,33 @@ vector<Task> loadTasks() {
     return tasks;
 }
 
-void saveTasks(const vector<Task>& tasks) {
-    ofstream file("tasks.txt");
+int getPriority(const Task& task) {
+    int urgency;
 
-    for (const Task& task : tasks) {
-        file << task.subject << "|" << task.difficulty << "|"
-             << task.daysLeft << "|" << task.completed << "\n";
-    }
+    if (task.daysLeft <= 1) urgency = 5;
+    else if (task.daysLeft <= 3) urgency = 4;
+    else if (task.daysLeft <= 7) urgency = 3;
+    else if (task.daysLeft <= 14) urgency = 2;
+    else urgency = 1;
+
+    return task.difficulty + urgency;
 }
 
-int getPriority(const Task& task) {
-    int priority = task.difficulty;
-
-    if (task.daysLeft <= 2) {
-        priority += 3;
-    }
-    else if (task.daysLeft <= 7) {
-        priority += 2;
-    }
-    else {
-        priority += 1;
+void viewTasks(const vector<Task>& tasks) {
+    if (tasks.empty()) {
+        cout << "\nNo tasks found. Add a task first.\n";
+        return;
     }
 
-    return priority;
+    cout << "\n--- YOUR TASKS ---\n";
+
+    for (int i = 0; i < static_cast<int>(tasks.size()); i++) {
+        cout << i + 1 << ". " << tasks[i].subject
+             << " | Difficulty: " << tasks[i].difficulty
+             << " | Days left: " << tasks[i].daysLeft
+             << " | Priority: " << getPriority(tasks[i])
+             << " | Status: " << (tasks[i].completed ? "Completed" : "Pending") << "\n";
+    }
 }
 
 void addTask(vector<Task>& tasks) {
@@ -87,7 +116,7 @@ void addTask(vector<Task>& tasks) {
     getline(cin, task.subject);
 
     if (task.subject.empty() || task.subject.find('|') != string::npos) {
-        cout << "Task name cannot be empty or contain |.\n";
+        cout << "Task name cannot be empty or contain the | symbol.\n";
         return;
     }
 
@@ -96,63 +125,91 @@ void addTask(vector<Task>& tasks) {
     task.completed = false;
 
     tasks.push_back(task);
-    saveTasks(tasks);
-    cout << "Task added successfully.\n";
+
+    if (saveTasks(tasks)) cout << "Task added and saved successfully.\n";
+    else cout << "Task added, but the file could not be saved.\n";
 }
 
-void viewTasks(const vector<Task>& tasks) {
-    if (tasks.empty()) {
-        cout << "No tasks found. Add a task first.\n";
+void editTask(vector<Task>& tasks) {
+    viewTasks(tasks);
+    if (tasks.empty()) return;
+
+    int number = readNumber("Enter task number to edit: ", 1, static_cast<int>(tasks.size()));
+    Task& task = tasks[number - 1];
+
+    cout << "Enter new task name: ";
+    string newSubject;
+    getline(cin, newSubject);
+
+    if (newSubject.empty() || newSubject.find('|') != string::npos) {
+        cout << "Invalid task name. The task was not changed.\n";
         return;
     }
 
-    cout << "\n--- Your Tasks ---\n";
-    for (int i = 0; i < static_cast<int>(tasks.size()); i++) {
-        cout << i + 1 << ". " << tasks[i].subject
-             << " | Difficulty: " << tasks[i].difficulty
-             << " | Days left: " << tasks[i].daysLeft
-             << " | Status: " << (tasks[i].completed ? "Completed" : "Pending") << "\n";
-    }
+    int newDifficulty = readNumber("New difficulty (1-5): ", 1, 5);
+    int newDaysLeft = readNumber("New days until deadline (0 if due today): ", 0, 3650);
+
+    task.subject = newSubject;
+    task.difficulty = newDifficulty;
+    task.daysLeft = newDaysLeft;
+
+    if (saveTasks(tasks)) cout << "Task updated successfully.\n";
+    else cout << "Task updated, but the file could not be saved.\n";
 }
 
 void generateStudyPlan(const vector<Task>& tasks) {
+    vector<int> order;
     int totalPriority = 0;
-    int activeTasks = 0;
-
-    for (const Task& task : tasks) {
-        if (!task.completed) {
-            totalPriority += getPriority(task);
-            activeTasks++;
-        }
-    }
-
-    if (activeTasks == 0) {
-        cout << "There are no pending tasks.\n";
-        return;
-    }
-
-    int hours = readNumber("Available study hours today (1-24): ", 1, 24);
-    int highestIndex = -1;
-
-    cout << "\n--- Recommended Study Plan ---\n";
-    cout << fixed << setprecision(2);
 
     for (int i = 0; i < static_cast<int>(tasks.size()); i++) {
         if (!tasks[i].completed) {
-            int priority = getPriority(tasks[i]);
-            double allocatedHours = static_cast<double>(hours * priority) / totalPriority;
-
-            cout << "\nTask: " << tasks[i].subject;
-            cout << "\nPriority score: " << priority;
-            cout << "\nRecommended time: " << allocatedHours << " hours\n";
-
-            if (highestIndex == -1 || priority > getPriority(tasks[highestIndex])) {
-                highestIndex = i;
-            }
+            order.push_back(i);
+            totalPriority += getPriority(tasks[i]);
         }
     }
 
-    cout << "\nStart with: " << tasks[highestIndex].subject << "\n";
+    if (order.empty()) {
+        cout << "\nThere are no pending tasks. Add a task to create a study plan.\n";
+        return;
+    }
+
+    sort(order.begin(), order.end(), [&tasks](int a, int b) {
+        int priorityA = getPriority(tasks[a]);
+        int priorityB = getPriority(tasks[b]);
+
+        if (priorityA == priorityB) return tasks[a].daysLeft < tasks[b].daysLeft;
+        return priorityA > priorityB;
+    });
+
+    int hours = readNumber("Available study hours today (1-24): ", 1, 24);
+    int availableMinutes = hours * 60;
+    int allocatedMinutes = 0;
+    vector<int> timeSlots;
+
+    for (int index : order) {
+        int minutes = availableMinutes * getPriority(tasks[index]) / totalPriority;
+        timeSlots.push_back(minutes);
+        allocatedMinutes += minutes;
+    }
+
+    timeSlots[0] += availableMinutes - allocatedMinutes;
+
+    cout << "\n--- YOUR RECOMMENDED STUDY PLAN ---\n";
+    cout << "Available time: " << hours << " hours\n";
+
+    for (int i = 0; i < static_cast<int>(order.size()); i++) {
+        int index = order[i];
+        int minutes = timeSlots[i];
+
+        cout << "\n" << i + 1 << ". " << tasks[index].subject;
+        cout << "\n   Priority score: " << getPriority(tasks[index]);
+        cout << "\n   Difficulty: " << tasks[index].difficulty << "/5";
+        cout << "\n   Days until deadline: " << tasks[index].daysLeft;
+        cout << "\n   Recommended time: " << minutes / 60 << " hours "
+             << minutes % 60 << " minutes\n";
+    }
+
+    cout << "\nStart with: " << tasks[order[0]].subject << "\n";
 }
 
 void markTaskComplete(vector<Task>& tasks) {
@@ -161,8 +218,9 @@ void markTaskComplete(vector<Task>& tasks) {
 
     int number = readNumber("Enter task number to mark complete: ", 1, static_cast<int>(tasks.size()));
     tasks[number - 1].completed = true;
-    saveTasks(tasks);
-    cout << "Task marked as completed.\n";
+
+    if (saveTasks(tasks)) cout << "Task marked as completed.\n";
+    else cout << "Status changed, but the file could not be saved.\n";
 }
 
 void deleteTask(vector<Task>& tasks) {
@@ -171,15 +229,16 @@ void deleteTask(vector<Task>& tasks) {
 
     int number = readNumber("Enter task number to delete: ", 1, static_cast<int>(tasks.size()));
     tasks.erase(tasks.begin() + number - 1);
-    saveTasks(tasks);
-    cout << "Task deleted.\n";
+
+    if (saveTasks(tasks)) cout << "Task deleted successfully.\n";
+    else cout << "Task deleted, but the file could not be saved.\n";
 }
 
 void startFocusTimer() {
     int minutes = readNumber("Enter focus time in minutes (1-180): ", 1, 180);
     int totalSeconds = minutes * 60;
 
-    cout << "Focus session started. Press Ctrl+C to stop.\n";
+    cout << "\nFocus session started. Keep this window open.\n";
 
     for (int remaining = totalSeconds; remaining > 0; remaining--) {
         cout << "Time remaining: " << remaining / 60 << ":"
@@ -189,8 +248,16 @@ void startFocusTimer() {
     }
 
     cout << "\nFocus session completed.\n";
+
     ofstream file("progress.txt", ios::app);
-    file << minutes << "\n";
+
+    if (file) {
+        file << minutes << "\n";
+        cout << "Study session saved to progress.\n";
+    }
+    else {
+        cout << "Could not save this study session.\n";
+    }
 }
 
 void showProgress() {
@@ -200,42 +267,49 @@ void showProgress() {
     int sessions = 0;
 
     while (file >> minutes) {
-        totalMinutes += minutes;
-        sessions++;
+        if (minutes > 0) {
+            totalMinutes += minutes;
+            sessions++;
+        }
     }
 
-    cout << "\n--- Study Progress ---\n";
+    cout << "\n--- YOUR STUDY PROGRESS ---\n";
     cout << "Completed focus sessions: " << sessions << "\n";
-    cout << "Total focused study time: " << totalMinutes / 60 << " hours and "
-         << totalMinutes % 60 << " minutes\n";
+    cout << "Total focused study time: " << totalMinutes / 60
+         << " hours and " << totalMinutes % 60 << " minutes\n";
 }
 
 int main() {
     vector<Task> tasks = loadTasks();
     int choice;
 
+    cout << "Welcome to Smart Study Time Optimizer!\n";
+    cout << tasks.size() << " saved task(s) loaded.\n";
+
     do {
-        cout << "\n===== SMART STUDY TIME OPTIMIZER =====\n";
+        cout << "\n========== MAIN MENU ==========\n";
         cout << "1. Add task\n";
         cout << "2. View tasks\n";
-        cout << "3. Generate study plan\n";
-        cout << "4. Mark task as complete\n";
-        cout << "5. Delete task\n";
-        cout << "6. Start focus timer\n";
-        cout << "7. View study progress\n";
+        cout << "3. Edit task\n";
+        cout << "4. Generate study plan\n";
+        cout << "5. Mark task as complete\n";
+        cout << "6. Delete task\n";
+        cout << "7. Start focus timer\n";
+        cout << "8. View study progress\n";
         cout << "0. Exit\n";
 
-        choice = readNumber("Choose an option: ", 0, 7);
+        choice = readNumber("Choose an option: ", 0, 8);
 
         switch (choice) {
             case 1: addTask(tasks); break;
             case 2: viewTasks(tasks); break;
-            case 3: generateStudyPlan(tasks); break;
-            case 4: markTaskComplete(tasks); break;
-            case 5: deleteTask(tasks); break;
-            case 6: startFocusTimer(); break;
-            case 7: showProgress(); break;
-            case 0: cout << "Your data is saved. Goodbye.\n"; break;
+            case 3: editTask(tasks); break;
+            case 4: generateStudyPlan(tasks); break;
+            case 5: markTaskComplete(tasks); break;
+            case 6: deleteTask(tasks); break;
+            case 7: startFocusTimer(); break;
+            case 8: showProgress(); break;
+            case 0: cout << "Your data is saved. Goodbye!\n"; break;
         }
     } while (choice != 0);
 

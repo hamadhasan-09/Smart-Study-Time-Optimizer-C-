@@ -4,26 +4,28 @@ A beginner-friendly C++ console application that helps students organize tasks, 
 
 ## Features
 
-- Add and save study tasks.
-- View pending and completed tasks.
-- Generate a study plan based on difficulty and deadline.
-- Mark tasks as complete.
-- Delete tasks.
+- Add, view, edit and delete study tasks.
+- Mark tasks as completed.
+- Generate a study plan using task difficulty and deadline urgency.
+- Sort pending tasks by priority.
+- Allocate available study time in hours and minutes.
 - Run a focus countdown timer.
 - Track completed focus sessions and total study time.
+- Save tasks and progress locally using text files.
 
 ## Technology
 
 - C++17
 - Standard C++ library
-- File handling with \`fstream\`
+- Vectors, structures and functions
+- File handling with `fstream`
 - Local text files for data storage
 
 No Qt, database, internet connection or external library is required.
 
 ## Project structure
 
-\`\`\`
+```
 Smart-Study-Time-Optimizer/
 ├── .vscode/
 │   ├── launch.json
@@ -33,9 +35,9 @@ Smart-Study-Time-Optimizer/
 ├── main.cpp
 ├── README.md
 └── .gitignore
-\`\`\`
+```
 
-The program creates \`tasks.txt\` and \`progress.txt\` in the folder from which it is run.
+The program creates `tasks.txt` and `progress.txt` in the folder from which it is run.
 
 ## Build and run in VS Code
 
@@ -48,31 +50,36 @@ Requirements:
 2. Press **Ctrl+Shift+B** to build the program.
 3. Run the generated program:
 
-\`\`\`powershell
-.\\study.exe
-\`\`\`
+```powershell
+.\study.exe
+```
 
 You can also build directly from the project folder:
 
-\`\`\`powershell
-.\\scripts\\build.ps1
-\`\`\`
+```powershell
+.\scripts\build.ps1
+```
 
-## How the study plan works
+## Study plan calculation
 
 Each pending task receives a priority score:
 
-- Start with the task difficulty (1 to 5).
-- Add 3 points if its deadline is within 2 days.
-- Add 2 points if its deadline is within 7 days.
-- Otherwise, add 1 point.
+| Days until deadline | Urgency points |
+|---|---:|
+| 0-1 days | 5 |
+| 2-3 days | 4 |
+| 4-7 days | 3 |
+| 8-14 days | 2 |
+| More than 14 days | 1 |
 
-The available study hours are divided between pending tasks according to their priority scores. The task with the highest score is recommended first.
+**Priority score = Difficulty + Urgency**
+
+The program sorts pending tasks from highest to lowest priority. It then divides the available study minutes between them according to their priority scores. Completed tasks are not included.
 
 ## Data storage
 
-- \`tasks.txt\` stores task names, difficulty, days remaining and completion status.
-- \`progress.txt\` stores the duration of each completed focus session.
+- `tasks.txt` stores task names, difficulty, days remaining and completion status.
+- `progress.txt` stores the duration of each completed focus session.
 
 Both files are created automatically. Keep them in the project folder to retain your data.
 
