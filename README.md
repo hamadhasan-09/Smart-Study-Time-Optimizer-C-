@@ -9,27 +9,23 @@ A simple C++ console program that helps students manage tasks, plan study time a
 - Set task priority using difficulty and deadline.
 - Generate a daily study plan.
 - Run a focus timer.
-- View total study time and time spent on each subject.
+- View study time by subject.
 - Save tasks and sessions in text files.
-
-## Requirements
-
-- A C++17 compiler.
 
 ## Build and run
 
-Open the project folder in the VS Code terminal and run:
+Open the project in the VS Code terminal for Visual Studio 2022 and run:
 
 ```powershell
-g++ -std=c++17 main.cpp -o study.exe
+cl /EHsc /std:c++17 main.cpp /Fe:study.exe
 .\study.exe
 ```
 
 ## Data files
 
-The program creates these files automatically in the folder where it runs:
+The program creates these files automatically:
 
-- `tasks.txt` stores task information.
+- `tasks.txt` stores tasks.
 - `progress.txt` stores completed focus sessions.
 
 Keep these files to retain your saved data.
