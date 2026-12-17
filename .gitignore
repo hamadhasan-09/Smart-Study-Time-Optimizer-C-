@@ -1,8 +1,6 @@
-# Program output
 study.exe
 *.exe
 *.o
-
-# Saved application data
 tasks.txt
 progress.txt
+*.tmp
