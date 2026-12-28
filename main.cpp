@@ -50,6 +50,21 @@ string trim(const string& text) {
     return text.substr(start, end - start + 1);
 }
 
+bool parseInt(const string& text, int& value) {
+    string cleaned = trim(text);
+    if (cleaned.empty()) return false;
+
+    try {
+        size_t position = 0;
+        int parsed = stoi(cleaned, &position);
+        if (position != cleaned.size()) return false;
+        value = parsed;
+        return true;
+    } catch (...) {
+        return false;
+    }
+}
+
 int readInt(const string& prompt, int minimum, int maximum) {
     string line;
     while (true) {
@@ -221,34 +236,47 @@ vector<Task> loadTasks() {
         fields.push_back(line.substr(start));
 
         Task task;
-        try {
-            // Read the previous four-field format as well.
-            if (fields.size() == 4) {
-                task.name = trim(fields[0]);
-                task.subject = task.name;
-                task.difficulty = stoi(fields[1]);
-                task.hasDeadline = true;
-                task.daysLeft = stoi(fields[2]);
-                task.completed = (stoi(fields[3]) == 1);
-            } else if (fields.size() == 6) {
-                task.name = trim(fields[0]);
-                task.subject = trim(fields[1]);
-                task.difficulty = stoi(fields[2]);
-                task.hasDeadline = (stoi(fields[3]) == 1);
-                task.daysLeft = stoi(fields[4]);
-                task.completed = (stoi(fields[5]) == 1);
-            } else {
+        int difficulty, deadlineFlag, daysLeft, completedFlag;
+
+        // Read the previous four-field format as well.
+        if (fields.size() == 4) {
+            task.name = trim(fields[0]);
+            task.subject = task.name;
+
+            if (!parseInt(fields[1], difficulty) ||
+                !parseInt(fields[2], daysLeft) ||
+                !parseInt(fields[3], completedFlag)) {
                 continue;
             }
 
-            if (!task.name.empty() && !task.subject.empty() &&
-                task.difficulty >= 1 && task.difficulty <= 5 &&
-                task.daysLeft >= 0 && task.daysLeft <= 3650) {
-                tasks.push_back(task);
+            deadlineFlag = 1;
+        } else if (fields.size() == 6) {
+            task.name = trim(fields[0]);
+            task.subject = trim(fields[1]);
+
+            if (!parseInt(fields[2], difficulty) ||
+                !parseInt(fields[3], deadlineFlag) ||
+                !parseInt(fields[4], daysLeft) ||
+                !parseInt(fields[5], completedFlag)) {
+                continue;
             }
-        } catch (...) {
+        } else {
             continue;
         }
+
+        if (task.name.empty() || task.subject.empty() ||
+            difficulty < 1 || difficulty > 5 ||
+            (deadlineFlag != 0 && deadlineFlag != 1) ||
+            daysLeft < 0 || daysLeft > 3650 ||
+            (completedFlag != 0 && completedFlag != 1)) {
+            continue;
+        }
+
+        task.difficulty = difficulty;
+        task.hasDeadline = (deadlineFlag == 1);
+        task.daysLeft = daysLeft;
+        task.completed = (completedFlag == 1);
+        tasks.push_back(task);
     }
 
     return tasks;
