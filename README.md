@@ -1,38 +1,72 @@
 # Smart Study Time Optimizer
 
-A simple C++17 console application for managing study tasks, creating a priority-based study plan, running a focus timer, and tracking completed study sessions.
+A beginner-friendly C++17 console application that helps students organize tasks, plan study time, run focus sessions, and review their study progress.
 
 ## Features
 
-- Add tasks with a separate task name and subject.
-- Set task difficulty from 1 to 5.
-- Add an optional deadline using a Yes/No question.
-- View, edit, complete, and delete tasks.
-- Generate a study plan based on task priority.
-- Run a focus timer.
-- View total study time and time spent on each subject.
-- Save tasks and study sessions in local text files.
+- Add tasks with a task name, subject, difficulty, and optional deadline.
+- View, edit, mark complete or pending, and delete tasks.
+- Generate a daily study plan using task difficulty and deadline urgency.
+- Start a focus timer for a selected task or for general study.
+- Stop a running timer with Ctrl+C on Windows. Interrupted sessions are not saved.
+- Review total focused time, average session length, and time spent on each subject.
+- Store tasks and completed focus sessions locally in text files.
+
+## How task priority works
+
+Each pending task receives a priority score:
+
+- Difficulty contributes 1 to 5 points.
+- Deadline urgency contributes 1 to 5 points.
+- Tasks with closer deadlines receive more urgency points.
+
+The study planner sorts tasks by priority, then allocates the available study time in proportion to each task's priority. Any rounding remainder is added to the first task.
+
+## Requirements
+
+- A C++17-compatible compiler.
+- Windows, Linux, or another environment that supports the standard C++17 library.
 
 ## Compile
 
-Install a C++17 compiler. For MSYS2 UCRT64, open PowerShell in this folder and run:
+### Windows (MSYS2 UCRT64)
+
+Open PowerShell in the project folder:
 
 ```powershell
 $env:Path = "C:\msys64\ucrt64\bin;" + $env:Path
-g++ -std=c++17 main.cpp -o study.exe
+g++ -std=c++17 -Wall -Wextra -pedantic main.cpp -o study.exe
+```
+
+### Linux
+
+Open a terminal in the project folder:
+
+```bash
+g++ -std=c++17 -Wall -Wextra -pedantic main.cpp -o study
 ```
 
 ## Run
+
+Windows:
 
 ```powershell
 .\study.exe
 ```
 
-On Windows, the program opens its own console window. While a focus timer is running, press **Ctrl+C** to stop the timer and return to the main menu. An interrupted timer session is not counted in study progress; only completed sessions are saved.
+Linux:
 
-## Data files
+```bash
+./study
+```
 
-The program creates these files in its working folder when needed:
+On Windows, the application opens its own console window. During a focus session, press **Ctrl+C** to stop the timer and return to the menu. Only completed focus sessions are added to study progress.
 
-- `tasks.txt` — saved tasks.
-- `progress.txt` — completed focus sessions.
+## Local data files
+
+The application creates these files in its working directory:
+
+- `tasks.txt` — saved tasks, including their difficulty, deadline, and completion status.
+- `progress.txt` — completed focus sessions, stored as minutes and subject.
+
+Both files are plain text. They are ignored by Git so personal study data is not uploaded to the repository. The application also supports loading the earlier four-field task format.
