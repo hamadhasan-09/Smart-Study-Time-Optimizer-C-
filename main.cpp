@@ -305,7 +305,7 @@ vector<SessionLog> loadSessions() {
             int minutes = stoi(minuteText, &position);
             string subject = trim(line.substr(bar + 1));
 
-            if (position == minuteText.size() && minutes > 0 && !subject.empty()) {
+            if (position == minuteText.size() && minutes >= 1 && minutes <= 180 && !subject.empty()) {
                 SessionLog session;
                 session.minutes = minutes;
                 session.subject = subject;
