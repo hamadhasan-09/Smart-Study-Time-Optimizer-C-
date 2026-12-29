@@ -725,6 +725,57 @@ void showProgress() {
     }
 }
 
+bool exportProgressReport() {
+    vector<SessionLog> sessions = loadSessions();
+    if (sessions.empty()) {
+        cout << "\\nNo study sessions available to export.\\n";
+        return false;
+    }
+
+    vector<SubjectSummary> breakdown;
+    int totalMinutes = 0;
+    for (size_t i = 0; i < sessions.size(); i++) {
+        totalMinutes += sessions[i].minutes;
+        bool found = false;
+        for (size_t j = 0; j < breakdown.size(); j++) {
+            if (breakdown[j].subject == sessions[i].subject) {
+                breakdown[j].totalMinutes += sessions[i].minutes;
+                found = true;
+                break;
+            }
+        }
+        if (!found) {
+            SubjectSummary item;
+            item.subject = sessions[i].subject;
+            item.totalMinutes = sessions[i].minutes;
+            breakdown.push_back(item);
+        }
+    }
+
+    ofstream report("progress_report.txt");
+    if (!report) {
+        cout << "\\nCould not create progress_report.txt.\\n";
+        return false;
+    }
+
+    report << "SMART STUDY TIME OPTIMIZER - PROGRESS REPORT\\n";
+    report << "Completed sessions: " << sessions.size() << "\\n";
+    report << "Total focused time: " << formatTime(totalMinutes) << "\\n\\n";
+    report << "Time by subject:\\n";
+    for (size_t i = 0; i < breakdown.size(); i++) {
+        report << "- " << breakdown[i].subject << ": "
+               << formatTime(breakdown[i].totalMinutes) << "\\n";
+    }
+    report.close();
+
+    if (!report) {
+        cout << "\\nThe progress report could not be written completely.\\n";
+        return false;
+    }
+    cout << "\\nProgress report exported to progress_report.txt.\\n";
+    return true;
+}
+
 int main() {
 #ifdef _WIN32
     // Detach from the terminal that launched this program and open a new console window.
@@ -773,6 +824,7 @@ int main() {
             case 6: deleteTask(tasks); break;
             case 7: startFocusTimer(tasks); break;
             case 8: showProgress(); break;
+            case 9: exportProgressReport(); break;
             case 0: cout << "Goodbye. Your data is saved.\n"; break;
         }
     } while (choice != 0 && cin);
