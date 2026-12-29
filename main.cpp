@@ -728,7 +728,7 @@ void showProgress() {
 bool exportProgressReport() {
     vector<SessionLog> sessions = loadSessions();
     if (sessions.empty()) {
-        cout << "\\nNo study sessions available to export.\\n";
+        cout << "\nNo study sessions available to export.\n";
         return false;
     }
 
@@ -754,25 +754,25 @@ bool exportProgressReport() {
 
     ofstream report("progress_report.txt");
     if (!report) {
-        cout << "\\nCould not create progress_report.txt.\\n";
+        cout << "\nCould not create progress_report.txt.\n";
         return false;
     }
 
-    report << "SMART STUDY TIME OPTIMIZER - PROGRESS REPORT\\n";
-    report << "Completed sessions: " << sessions.size() << "\\n";
-    report << "Total focused time: " << formatTime(totalMinutes) << "\\n\\n";
-    report << "Time by subject:\\n";
+    report << "SMART STUDY TIME OPTIMIZER - PROGRESS REPORT\n";
+    report << "Completed sessions: " << sessions.size() << "\n";
+    report << "Total focused time: " << formatTime(totalMinutes) << "\n\n";
+    report << "Time by subject:\n";
     for (size_t i = 0; i < breakdown.size(); i++) {
         report << "- " << breakdown[i].subject << ": "
-               << formatTime(breakdown[i].totalMinutes) << "\\n";
+               << formatTime(breakdown[i].totalMinutes) << "\n";
     }
     report.close();
 
     if (!report) {
-        cout << "\\nThe progress report could not be written completely.\\n";
+        cout << "\nThe progress report could not be written completely.\n";
         return false;
     }
-    cout << "\\nProgress report exported to progress_report.txt.\\n";
+    cout << "\nProgress report exported to progress_report.txt.\n";
     return true;
 }
 
