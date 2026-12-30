@@ -9,7 +9,8 @@ A beginner-friendly C++17 console application that helps students organize tasks
 - Generate a daily study plan using task difficulty and deadline urgency.
 - Start a focus timer for a selected task or for general study.
 - Stop a running timer with Ctrl+C on Windows. Interrupted sessions are not saved.
-- Review total focused time, average session length, and time spent on each subject.\n- Export a plain-text progress report to `progress_report.txt`.
+- Review total focused time, average session length, and time spent on each subject.
+- Export a plain-text progress report to `progress_report.txt` from the main menu.
 - Store tasks and completed focus sessions locally in text files.
 
 ## How task priority works
