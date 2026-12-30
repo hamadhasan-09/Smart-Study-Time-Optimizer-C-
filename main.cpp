@@ -810,9 +810,10 @@ int main() {
         cout << "6. Delete task(s)\n";
         cout << "7. Start focus timer\n";
         cout << "8. View study progress\n";
+        cout << "9. Export progress report\n";
         cout << "0. Exit\n";
 
-        choice = readInt("Choose an option: ", 0, 8);
+        choice = readInt("Choose an option: ", 0, 9);
         if (!cin) break;
 
         switch (choice) {
