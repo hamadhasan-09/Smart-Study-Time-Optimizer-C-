@@ -4,6 +4,7 @@
 #include <vector>
 #include <chrono>
 #include <thread>
+#include <ctime>
 #ifdef _WIN32
 #include <windows.h>
 #include <cstdio>
@@ -34,6 +35,7 @@ struct Task {
 };
 
 struct SessionLog {
+    string date;
     int minutes;
     string subject;
 };
@@ -282,11 +284,21 @@ vector<Task> loadTasks() {
     return tasks;
 }
 
+string getTodayDate() {
+    time_t now = time(nullptr);
+    tm* local = localtime(&now);
+    if (local == nullptr) return "Unknown";
+
+    char date[11];
+    strftime(date, sizeof(date), "%Y-%m-%d", local);
+    return date;
+}
+
 bool saveSession(int minutes, const string& subject) {
     ofstream file("progress.txt", ios::app);
     if (!file) return false;
 
-    file << minutes << "|" << subject << "\n";
+    file << getTodayDate() << "|" << minutes << "|" << subject << "\n";
     return file.good();
 }
 
@@ -296,22 +308,31 @@ vector<SessionLog> loadSessions() {
     string line;
 
     while (getline(file, line)) {
-        size_t bar = line.find('|');
-        if (bar == string::npos || line.find('|', bar + 1) != string::npos) continue;
+        size_t firstBar = line.find('|');
+        if (firstBar == string::npos) continue;
 
-        try {
-            string minuteText = line.substr(0, bar);
-            size_t position = 0;
-            int minutes = stoi(minuteText, &position);
-            string subject = trim(line.substr(bar + 1));
+        size_t secondBar = line.find('|', firstBar + 1);
+        string date = "Legacy";
+        string minuteText;
+        string subject;
 
-            if (position == minuteText.size() && minutes >= 1 && minutes <= 180 && !subject.empty()) {
-                SessionLog session;
-                session.minutes = minutes;
-                session.subject = subject;
-                sessions.push_back(session);
-            }
-        } catch (...) {
+        if (secondBar == string::npos) {
+            minuteText = line.substr(0, firstBar);
+            subject = trim(line.substr(firstBar + 1));
+        } else {
+            date = trim(line.substr(0, firstBar));
+            minuteText = line.substr(firstBar + 1, secondBar - firstBar - 1);
+            subject = trim(line.substr(secondBar + 1));
+        }
+
+        int minutes;
+        if (parseInt(minuteText, minutes) && minutes >= 1 &&
+            minutes <= 180 && !subject.empty()) {
+            SessionLog session;
+            session.date = date;
+            session.minutes = minutes;
+            session.subject = subject;
+            sessions.push_back(session);
         }
     }
 
@@ -631,18 +652,51 @@ void generateStudyPlan(vector<Task>& tasks) {
     if (!cin) return;
 
     int availableMinutes = static_cast<int>(hours * 60.0 + 0.5);
-    int allocatedMinutes = 0;
-    vector<int> timeSlots;
+    vector<int> timeSlots(order.size(), 0);
+    int remainingMinutes = availableMinutes;
+    vector<int> remainingTasks = order;
 
-    for (size_t i = 0; i < order.size(); i++) {
-        int minutes = availableMinutes * getPriority(tasks[order[i]]) / totalPriority;
-        timeSlots.push_back(minutes);
-        allocatedMinutes += minutes;
+    while (remainingMinutes > 0 && !remainingTasks.empty()) {
+        int priorityTotal = 0;
+        for (size_t i = 0; i < remainingTasks.size(); i++) {
+            priorityTotal += getPriority(tasks[remainingTasks[i]]);
+        }
+
+        int distributed = 0;
+        for (size_t i = 0; i < remainingTasks.size(); i++) {
+            int index = remainingTasks[i];
+            int share = remainingMinutes * getPriority(tasks[index]) / priorityTotal;
+            if (share < 1) share = 1;
+            int room = 120 - timeSlots[index];
+            int added = share < room ? share : room;
+            if (added > remainingMinutes - distributed) {
+                added = remainingMinutes - distributed;
+            }
+            timeSlots[index] += added;
+            distributed += added;
+            if (distributed >= remainingMinutes) break;
+        }
+
+        if (distributed == 0) break;
+        remainingMinutes -= distributed;
+
+        vector<int> active;
+        for (size_t i = 0; i < remainingTasks.size(); i++) {
+            if (timeSlots[remainingTasks[i]] < 120) active.push_back(remainingTasks[i]);
+        }
+        remainingTasks = active;
     }
-    timeSlots[0] += availableMinutes - allocatedMinutes;
+
+    int allocatedMinutes = availableMinutes - remainingMinutes;
 
     cout << "\n--- YOUR RECOMMENDED STUDY PLAN ---\n";
-    cout << "Total study time: " << formatTime(availableMinutes) << "\n";
+    cout << "Available study time: " << formatTime(availableMinutes) << "\n";
+    cout << "Maximum per task: 2 hours | Break between tasks: 10 minutes\n";
+    cout << "Allocated study time: " << formatTime(allocatedMinutes) << "\n";
+    if (remainingMinutes > 0) {
+        cout << "Unallocated time: " << formatTime(remainingMinutes)
+             << " (all pending tasks reached the 2-hour limit)\n";
+    }
 
     for (size_t i = 0; i < order.size(); i++) {
         const Task& task = tasks[order[i]];
@@ -655,6 +709,9 @@ void generateStudyPlan(vector<Task>& tasks) {
         else cout << "No deadline\n";
 
         cout << "   Recommended time: " << formatTime(timeSlots[i]) << "\n";
+        if (i + 1 < order.size() && timeSlots[i] > 0) {
+            cout << "   Then take a 10-minute break.\n";
+        }
     }
 
     int firstTask = order[0];
@@ -678,9 +735,36 @@ void showProgress() {
     }
 
     int totalMinutes = 0;
+    int todayMinutes = 0;
+    int weekMinutes = 0;
+    time_t now = time(nullptr);
+    tm* localNow = localtime(&now);
+    tm today = {};
+    if (localNow != nullptr) today = *localNow;
+    today.tm_hour = 0;
+    today.tm_min = 0;
+    today.tm_sec = 0;
+    time_t todayStart = mktime(&today);
+    time_t weekStart = todayStart - 6 * 24 * 60 * 60;
     vector<SubjectSummary> breakdown;
 
     for (size_t i = 0; i < sessions.size(); i++) {
+        if (sessions[i].date != "Legacy") {
+            tm sessionDate = {};
+            int year, month, day;
+            if (sscanf(sessions[i].date.c_str(), "%d-%d-%d", &year, &month, &day) == 3) {
+                sessionDate.tm_year = year - 1900;
+                sessionDate.tm_mon = month - 1;
+                sessionDate.tm_mday = day;
+                time_t sessionTime = mktime(&sessionDate);
+                if (sessionTime >= todayStart && sessionTime < todayStart + 24 * 60 * 60) {
+                    todayMinutes += sessions[i].minutes;
+                }
+                if (sessionTime >= weekStart && sessionTime < todayStart + 24 * 60 * 60) {
+                    weekMinutes += sessions[i].minutes;
+                }
+            }
+        }
         totalMinutes += sessions[i].minutes;
         bool found = false;
 
@@ -713,6 +797,8 @@ void showProgress() {
     cout << "\n--- YOUR STUDY PROGRESS ---\n";
     cout << "Completed focus sessions : " << sessions.size() << "\n";
     cout << "Total focused study time : " << formatTime(totalMinutes) << "\n";
+    cout << "Focused time today       : " << formatTime(todayMinutes) << "\n";
+    cout << "Focused time this week   : " << formatTime(weekMinutes) << "\n";
     cout << "Average session length   : "
          << formatTime(totalMinutes / static_cast<int>(sessions.size())) << "\n";
     cout << "Most studied subject     : " << topSubject
