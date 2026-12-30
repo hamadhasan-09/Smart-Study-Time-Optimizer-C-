@@ -21,6 +21,14 @@ jobs:
       - name: Run startup and exit smoke test
         run: printf '0\n' | ./study
 
+      - name: Check progress report menu option
+        shell: bash
+        run: |
+          output=$(printf '9\n0\n' | ./study)
+          echo "$output"
+          echo "$output" | grep -q 'Export progress report'
+          echo "$output" | grep -q 'No study sessions available to export.'
+
   windows-build:
     name: Windows compile
     runs-on: windows-latest
