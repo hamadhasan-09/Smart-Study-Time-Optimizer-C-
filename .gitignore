@@ -3,4 +3,8 @@ study.exe
 *.o
 tasks.txt
 progress.txt
+portal_assignments.json
+portal_assignments.tmp
 *.tmp
+.venv/
+__pycache__/
