@@ -1,4 +1,4 @@
-name: C++ build
+name: C++ build and portal watcher tests
 
 on:
   push:
@@ -28,6 +28,27 @@ jobs:
           echo "$output"
           echo "$output" | grep -q 'Export progress report'
           echo "$output" | grep -q 'No study sessions available to export.'
+
+  portal-watcher-tests:
+    name: Portal watcher parser tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install portal watcher dependencies
+        run: python -m pip install -r portal-requirements.txt
+
+      - name: Compile Python files
+        run: python -m py_compile portal_watcher.py
+
+      - name: Run parser tests
+        run: python -m unittest discover -s tests -v
 
   windows-build:
     name: Windows compile
