@@ -147,7 +147,13 @@ def process_assignments(assignments, state):
                 state[key]["last_reminded"] = today
             elif assignment["status"] != "Submitted":
                 due = parse_deadline(assignment["deadline"])
-                if due and 0 <= (due - now).total_seconds() <= 3 * 24 * 60 * 60:
+                if due and due < now:
+                    send_notification(
+                        "Overdue Bahria assignment",
+                        f"{assignment['course']}: {assignment['title']} was due {assignment['deadline']}.",
+                    )
+                    state[key]["last_reminded"] = today
+                elif due and 0 <= (due - now).total_seconds() <= 3 * 24 * 60 * 60:
                     send_notification(
                         "Upcoming Bahria assignment",
                         f"{assignment['course']}: {assignment['title']} | Due: {assignment['deadline']}",
@@ -160,8 +166,14 @@ def process_assignments(assignments, state):
             continue
 
         due = parse_deadline(previous["deadline"])
-        if due and now <= due <= now + timedelta(days=3):
-            if previous.get("last_reminded") != today:
+        if due and previous.get("last_reminded") != today:
+            if due < now:
+                send_notification(
+                    "Overdue Bahria assignment",
+                    f"{previous['course']}: {previous['title']} was due {previous['deadline']}.",
+                )
+                previous["last_reminded"] = today
+            elif due <= now + timedelta(days=3):
                 days_left = (due.date() - now.date()).days
                 label = "today" if days_left == 0 else f"in {days_left} day(s)"
                 send_notification(
