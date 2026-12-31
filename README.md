@@ -1,6 +1,6 @@
 # Smart Study Time Optimizer
 
-A beginner-friendly C++17 console application that helps students organize tasks, plan study time, run focus sessions, and review their study progress.
+A beginner-friendly C++17 console application that helps students organize tasks, plan study time, run focus sessions, and review their study progress. An optional Python helper monitors Bahria LMS assignments and sends desktop reminders.
 
 ## Features
 
@@ -10,8 +10,13 @@ A beginner-friendly C++17 console application that helps students organize tasks
 - Start a focus timer for a selected task or for general study.
 - Stop a running timer with Ctrl+C on Windows. Interrupted sessions are not saved.
 - Review total, daily, and rolling seven-day focused time, average session length, and subject-wise progress.
-- Export a plain-text progress report to `progress_report.txt` from the main menu.
+- Export a plain-text progress report to progress_report.txt from the main menu.
 - Store tasks and completed focus sessions locally in text files.
+- **Bahria portal watcher (optional):** checks LMS assignments, detects new work, and sends desktop notifications for new assignments and approaching deadlines.
+
+## Bahria portal reminders
+
+See [PORTAL_WATCHER.md](PORTAL_WATCHER.md) for setup and usage. The watcher opens a visible browser, lets you sign in manually through Bahria CMS, and checks the LMS assignment page. It does not store your password or upload your portal data.
 
 ## How task priority works
 
@@ -27,6 +32,7 @@ The study planner sorts tasks by priority and allocates time according to priori
 
 - A C++17-compatible compiler.
 - Windows, Linux, or another environment that supports the standard C++17 library.
+- Python 3.9+ and Chrome or Edge only if you want to use the optional portal watcher.
 
 ## Compile
 
@@ -34,40 +40,25 @@ The study planner sorts tasks by priority and allocates time according to priori
 
 Open PowerShell in the project folder:
 
-```powershell
-$env:Path = "C:\msys64\ucrt64\bin;" + $env:Path
-g++ -std=c++17 -Wall -Wextra -pedantic main.cpp -o study.exe
-```
+    $env:Path = "C:\msys64\ucrt64\bin;" + $env:Path
+    g++ -std=c++17 -Wall -Wextra -pedantic main.cpp -o study.exe
 
 ### Linux
 
-Open a terminal in the project folder:
-
-```bash
-g++ -std=c++17 -Wall -Wextra -pedantic main.cpp -o study
-```
+    g++ -std=c++17 -Wall -Wextra -pedantic main.cpp -o study
 
 ## Run
 
-Windows:
+Windows: .\study.exe
 
-```powershell
-.\study.exe
-```
+Linux: ./study
 
-Linux:
-
-```bash
-./study
-```
-
-On Windows, the application opens its own console window. During a focus session, press **Ctrl+C** to stop the timer and return to the menu. Only completed focus sessions are added to study progress.
+On Windows, the application opens its own console window. During a focus session, press Ctrl+C to stop the timer and return to the menu. Only completed focus sessions are added to study progress.
 
 ## Local data files
 
-The application creates these files in its working directory:
+- tasks.txt — saved tasks, including difficulty, deadline, and completion status.
+- progress.txt — completed focus sessions, stored with date, duration, and subject. Older records without dates remain readable.
+- portal_assignments.json — local assignment history used by the optional portal watcher.
 
-- `tasks.txt` — saved tasks, including their difficulty, deadline, and completion status.
-- `progress.txt` — completed focus sessions, stored with the date, duration, and subject. Older records without dates remain readable.
-
-Both files are plain text. They are ignored by Git so personal study data is not uploaded to the repository. The application also supports loading the earlier four-field task format.
+Personal data files are ignored by Git. The application also supports loading the earlier four-field task format.
